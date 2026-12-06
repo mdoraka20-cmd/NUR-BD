@@ -30,8 +30,6 @@ interface HeaderToolbarProps {
   onTabChange: (tab: ActiveTab) => void;
   shop: ShopConfig;
   currentDateStr: string;
-  canInstallPwa?: boolean;
-  onTriggerInstallPrompt?: () => void;
   currentUser: AppUser;
   onOpenLoginModal: () => void;
   onLogout?: () => void;

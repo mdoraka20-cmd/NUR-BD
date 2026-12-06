@@ -16,8 +16,6 @@ import { SmsCenterView } from './components/SmsCenterView';
 import { SmsComposerModal } from './components/SmsComposerModal';
 import { SettingsView } from './components/SettingsView';
 import { DataBackupView } from './components/DataBackupView';
-import { VbCodeModal } from './components/VbCodeModal';
-import { DesktopAppHub } from './components/DesktopAppHub';
 import { PrintModal } from './components/PrintModal';
 import { LoginModal } from './components/LoginModal';
 import { LoginPage } from './components/LoginPage';
@@ -26,34 +24,6 @@ import { FirestoreSyncService } from './services/firestoreSync';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
-
-  // PWA install prompt state
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [isPwaInstalled, setIsPwaInstalled] = useState(false);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    window.addEventListener('appinstalled', () => {
-      setIsPwaInstalled(true);
-      setDeferredPrompt(null);
-    });
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
-
-  const triggerInstallPrompt = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice && choice.outcome === 'accepted') {
-        setIsPwaInstalled(true);
-      }
-      setDeferredPrompt(null);
-    }
-  };
 
   // User Authentication State
   const [currentUser, setCurrentUser] = useState<AppUser>(() => StorageService.getCurrentUser());
@@ -411,8 +381,6 @@ export default function App() {
         onTabChange={handleTabChange}
         shop={shop}
         currentDateStr={currentDateStr}
-        canInstallPwa={!!deferredPrompt}
-        onTriggerInstallPrompt={triggerInstallPrompt}
         currentUser={currentUser}
         onOpenLoginModal={() => setIsLoginModalOpen(true)}
         onLogout={handleLogout}
@@ -656,16 +624,6 @@ export default function App() {
             onDataReload={refreshAllData}
           />
         )}
-
-        {activeTab === 'desktop_app' && (
-          <DesktopAppHub
-            onTriggerInstallPrompt={triggerInstallPrompt}
-            canInstallPwa={!!deferredPrompt}
-            isInstalled={isPwaInstalled}
-          />
-        )}
-
-        {activeTab === 'vb_code' && <VbCodeModal />}
       </main>
 
       {isCustomerPickerOpen && (

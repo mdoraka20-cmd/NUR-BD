@@ -11,9 +11,7 @@ export type ActiveTab =
   | 'sms_center'
   | 'admin_control'
   | 'settings'
-  | 'data_backup'
-  | 'desktop_app'
-  | 'vb_code';
+  | 'data_backup';
 
 export type UserRole = 'admin' | 'staff';
 
