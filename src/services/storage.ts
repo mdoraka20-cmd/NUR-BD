@@ -104,7 +104,7 @@ export const defaultStaffPermissions: StaffPermissions = {
   canRecordPayment: true,
   canManageExpenses: true,
   canViewReports: true,
-  canAccessSettings: false,
+  canAccessSettings: true,
   canBackupData: false,
   canSendSms: true,
   canManageSmsSettings: false,

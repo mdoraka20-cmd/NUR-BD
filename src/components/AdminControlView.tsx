@@ -46,6 +46,7 @@ interface AdminControlViewProps {
   contactsInfo?: ContactsInfo;
   onUpdateContacts?: (contacts: ContactsInfo) => void;
   shop?: ShopConfig;
+  onSaveShop?: (shop: ShopConfig) => void;
   smsSettings?: SmsGatewaySettings;
   onUpdateSmsSettings?: (settings: SmsGatewaySettings) => void;
   onOpenSmsCenter?: () => void;
@@ -69,6 +70,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   contactsInfo: propContacts,
   onUpdateContacts,
   shop,
+  onSaveShop,
   smsSettings,
   onUpdateSmsSettings,
   onOpenSmsCenter,
@@ -76,7 +78,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   onDeleteDeliveryChallan,
   onDataChanged,
 }) => {
-  const [activeSubTab, setActiveSubTab] = useState<'users' | 'deals' | 'permissions' | 'sms_api' | 'notice' | 'contacts' | 'data_control'>('users');
+  const [activeSubTab, setActiveSubTab] = useState<'users' | 'deals' | 'permissions' | 'shop_print' | 'sms_api' | 'notice' | 'contacts' | 'data_control'>('users');
 
   // Users State (always synchronized with live Firestore updates)
   const [users, setUsers] = useState<AppUser[]>(() => (propUsers && propUsers.length > 0 ? propUsers : StorageService.getUsers()));
@@ -146,6 +148,19 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   const [contactMessage, setContactMessage] = useState<string>(initialContacts.serviceMessage);
   const [contactStatusMsg, setContactStatusMsg] = useState('');
 
+  // Admin-Controlled Shop & Print Settings State
+  const initialShop = shop || StorageService.getShop();
+  const [shopNameInput, setShopNameInput] = useState(initialShop.name);
+  const [shopAddressInput, setShopAddressInput] = useState(initialShop.address);
+  const [shopPhonesInput, setShopPhonesInput] = useState(initialShop.phones);
+  const [shopWebInput, setShopWebInput] = useState(initialShop.web);
+  const [shopNoteInput, setShopNoteInput] = useState(initialShop.note);
+  const [shopPreparedByInput, setShopPreparedByInput] = useState(initialShop.preparedBy);
+  const [shopStartInvInput, setShopStartInvInput] = useState(initialShop.startInvoiceNo);
+  const [shopFooterInput, setShopFooterInput] = useState(initialShop.footerText);
+  const [shopLogoInput, setShopLogoInput] = useState(initialShop.logoUrl || '');
+  const [shopSaveStatusMsg, setShopSaveStatusMsg] = useState('');
+
   useEffect(() => {
     const onUpdate = () => setStorageTick((t) => t + 1);
     window.addEventListener('app-storage-updated', onUpdate);
@@ -188,6 +203,54 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       setContactMessage(propContacts.serviceMessage);
     }
   }, [propContacts]);
+
+  useEffect(() => {
+    if (shop) {
+      setShopNameInput(shop.name);
+      setShopAddressInput(shop.address);
+      setShopPhonesInput(shop.phones);
+      setShopWebInput(shop.web);
+      setShopNoteInput(shop.note);
+      setShopPreparedByInput(shop.preparedBy);
+      setShopStartInvInput(shop.startInvoiceNo);
+      setShopFooterInput(shop.footerText);
+      setShopLogoInput(shop.logoUrl || '');
+    }
+  }, [shop]);
+
+  const handleAdminLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setShopLogoInput(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleAdminSaveShopConfig = (e: React.FormEvent) => {
+    e.preventDefault();
+    const updatedShop: ShopConfig = {
+      name: shopNameInput.trim(),
+      address: shopAddressInput.trim(),
+      phones: shopPhonesInput.trim(),
+      web: shopWebInput.trim(),
+      note: shopNoteInput.trim(),
+      preparedBy: shopPreparedByInput.trim(),
+      startInvoiceNo: shopStartInvInput.trim(),
+      footerText: shopFooterInput.trim(),
+      logoUrl: shopLogoInput,
+    };
+    if (onSaveShop) {
+      onSaveShop(updatedShop);
+    } else {
+      StorageService.saveShop(updatedShop);
+      FirestoreSyncService.syncShop(updatedShop).catch(console.error);
+    }
+    setShopSaveStatusMsg('✅ শপ ও প্রিন্টের সকল এডমিন সেটিংস সফলভাবে সংরক্ষিত ও সিঙ্ক হয়েছে!');
+    setTimeout(() => setShopSaveStatusMsg(''), 4000);
+  };
 
   const handleSaveContacts = (e: React.FormEvent) => {
     e.preventDefault();
@@ -757,6 +820,17 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
         >
           <Lock className="w-3.5 h-3.5" />
           ভূমিকা ও অনুমতি
+        </button>
+        <button
+          onClick={() => setActiveSubTab('shop_print')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded font-bold cursor-pointer transition whitespace-nowrap shrink-0 ${
+            activeSubTab === 'shop_print'
+              ? 'bg-emerald-600 text-white shadow-xs'
+              : 'text-slate-300 hover:bg-slate-700'
+          }`}
+        >
+          <Building className="w-3.5 h-3.5" />
+          শপ ও প্রিন্ট সেটিংস
         </button>
         <button
           onClick={() => setActiveSubTab('sms_api')}
@@ -1529,7 +1603,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
                       <div className="font-bold text-slate-800">দোকান সেটিংস অ্যাক্সেস</div>
-                      <div className="text-[11px] text-slate-500">দোকানের নাম, ঠিকানা ও ফুটার টেক্সট বদলানো</div>
+                      <div className="text-[11px] text-slate-500">শপের নাম, ঠিকানা, মোবাইল, বিশেষ দ্রষ্টব্য ও লোগো বদলানো</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1827,6 +1901,176 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ================= 4.8 ADMIN SHOP & PRINT SETTINGS SUBTAB ================= */}
+        {activeSubTab === 'shop_print' && (
+          <div className="space-y-4 max-w-4xl mx-auto">
+            {shopSaveStatusMsg && (
+              <div className="p-3 rounded-lg border font-semibold text-xs flex items-center justify-between bg-emerald-50 border-emerald-300 text-emerald-800">
+                <span>{shopSaveStatusMsg}</span>
+                <button
+                  type="button"
+                  onClick={() => setShopSaveStatusMsg('')}
+                  className="text-xs font-bold px-2 py-0.5 rounded hover:bg-black/5 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleAdminSaveShopConfig} className="bg-white rounded-lg border border-slate-300 p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="pb-3 border-b border-slate-200">
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                  <Building className="w-4 h-4 text-emerald-700" />
+                  শপ প্রোফাইল ও প্রিন্ট কন্ট্রোল (Admin Full Settings)
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  সাধারণ ইউজাররা কেবল শপের নাম, ঠিকানা, মোবাইল, বিশেষ দ্রষ্টব্য ও লোগো পরিবর্তন করতে পারবে। Web/Email, Prepared by, ফুটার লেখা ও শুরু ইনভয়েস নম্বর শুধুমাত্র এই এডমিন প্যানেল থেকে নিয়ন্ত্রিত হবে।
+                </p>
+              </div>
+
+              {/* Admin-Only Print & System Settings */}
+              <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-4 space-y-3">
+                <div className="font-bold text-xs text-amber-900 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-amber-700" />
+                  শুধুমাত্র এডমিন নিয়ন্ত্রিত প্রিন্ট ও সিস্টেম সেটিংস (Admin Only)
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Web / Email :</label>
+                    <input
+                      type="text"
+                      value={shopWebInput}
+                      onChange={(e) => setShopWebInput(e.target.value)}
+                      placeholder="Email: info@shop.com | Web: www.shop.com"
+                      className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 focus:border-amber-600 focus:outline-hidden"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">
+                      Prepared by (মেমু ও চালানের স্বাক্ষর নাম) :
+                    </label>
+                    <input
+                      type="text"
+                      value={shopPreparedByInput}
+                      onChange={(e) => setShopPreparedByInput(e.target.value)}
+                      placeholder="e.g. AnayeT"
+                      className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 font-medium focus:border-amber-600 focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">ফুটার লেখা (প্রিন্টের একদম নিচে) :</label>
+                    <input
+                      type="text"
+                      value={shopFooterInput}
+                      onChange={(e) => setShopFooterInput(e.target.value)}
+                      placeholder="Software developed by..."
+                      className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 focus:border-amber-600 focus:outline-hidden"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">শুরু ইনভয়েস নম্বর (Start Invoice No) :</label>
+                    <input
+                      type="text"
+                      value={shopStartInvInput}
+                      onChange={(e) => setShopStartInvInput(e.target.value)}
+                      placeholder="e.g. 260001"
+                      className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 font-mono text-slate-900 focus:border-amber-600 focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Shop Profile Fields (also editable by admin) */}
+              <div className="space-y-3 pt-1">
+                <div className="font-bold text-xs text-slate-800">
+                  সাধারণ শপ প্রোফাইল তথ্য (ইউজার ও এডমিন উভয়েই দেখতে/বদলাতে পারবে):
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">দোকানের নাম (Shop Name) : *</label>
+                    <input
+                      type="text"
+                      value={shopNameInput}
+                      onChange={(e) => setShopNameInput(e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 font-bold text-slate-900 focus:border-emerald-600 focus:outline-hidden"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">মোবাইল নাম্বারসমূহ (Phones) :</label>
+                    <input
+                      type="text"
+                      value={shopPhonesInput}
+                      onChange={(e) => setShopPhonesInput(e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 font-mono text-slate-900 focus:border-emerald-600 focus:outline-hidden"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">ঠিকানা (Address) :</label>
+                  <input
+                    type="text"
+                    value={shopAddressInput}
+                    onChange={(e) => setShopAddressInput(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 focus:border-emerald-600 focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">বিশেষ দ্রষ্টব্য (শর্তাবলী) :</label>
+                  <textarea
+                    rows={3}
+                    value={shopNoteInput}
+                    onChange={(e) => setShopNoteInput(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 resize-none leading-relaxed focus:border-emerald-600 focus:outline-hidden"
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-slate-200">
+                  <label className="block text-slate-700 font-semibold mb-2">দোকানের লোগো (Logo Image) :</label>
+                  <div className="flex items-center gap-4">
+                    {shopLogoInput ? (
+                      <div className="relative border border-slate-300 rounded p-1 bg-slate-50 w-16 h-16 flex items-center justify-center">
+                        <img src={shopLogoInput} alt="Logo" className="max-w-full max-h-full object-contain" />
+                        <button
+                          type="button"
+                          onClick={() => setShopLogoInput('')}
+                          className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="border border-dashed border-slate-300 rounded w-16 h-16 flex items-center justify-center text-slate-400 bg-slate-50 text-[10px]">
+                        No logo
+                      </div>
+                    )}
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded font-semibold cursor-pointer transition shadow-xs text-xs">
+                      <Upload className="w-3.5 h-3.5" />
+                      লোগো ছবি বাছুন
+                      <input type="file" accept="image/*" onChange={handleAdminLogoUpload} className="hidden" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 flex justify-end">
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded cursor-pointer transition shadow-xs flex items-center gap-2 text-xs"
+                >
+                  <Check className="w-4 h-4" />
+                  সকল শপ ও প্রিন্ট সেটিংস সংরক্ষণ করুন
+                </button>
+              </div>
+            </form>
           </div>
         )}
 

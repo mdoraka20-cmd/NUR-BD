@@ -625,6 +625,7 @@ export default function App() {
               FirestoreSyncService.syncContactsInfo(updatedContacts).catch(console.error);
             }}
             shop={shop}
+            onSaveShop={handleSaveShop}
             smsSettings={smsSettings}
             onUpdateSmsSettings={(updated) => {
               setSmsSettings(updated);

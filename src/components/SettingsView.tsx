@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShopConfig } from '../types';
 import { Settings, Save, Upload, Check, Image as ImageIcon } from 'lucide-react';
 
@@ -11,13 +11,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
   const [name, setName] = useState(shop.name);
   const [address, setAddress] = useState(shop.address);
   const [phones, setPhones] = useState(shop.phones);
-  const [web, setWeb] = useState(shop.web);
   const [note, setNote] = useState(shop.note);
-  const [preparedBy, setPreparedBy] = useState(shop.preparedBy);
-  const [startInvoiceNo, setStartInvoiceNo] = useState(shop.startInvoiceNo);
-  const [footerText, setFooterText] = useState(shop.footerText);
   const [logoUrl, setLogoUrl] = useState(shop.logoUrl || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  useEffect(() => {
+    setName(shop.name);
+    setAddress(shop.address);
+    setPhones(shop.phones);
+    setNote(shop.note);
+    setLogoUrl(shop.logoUrl || '');
+  }, [shop]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -31,15 +35,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
   };
 
   const handleSave = () => {
+    // Preserve admin-only print & system fields untouched
     const updated: ShopConfig = {
+      ...shop,
       name: name.trim(),
       address: address.trim(),
       phones: phones.trim(),
-      web: web.trim(),
       note: note.trim(),
-      preparedBy: preparedBy.trim(),
-      startInvoiceNo: startInvoiceNo.trim(),
-      footerText: footerText.trim(),
       logoUrl,
     };
     onSaveShop(updated);
@@ -54,7 +56,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
           <div className="flex items-center gap-2">
             <Settings className="w-5 h-5 text-emerald-700" />
             <h3 className="font-bold text-sm text-slate-800">
-              দোকানের তথ্য ও প্রিন্ট সেটিং (Shop Information & Print Config)
+              দোকানের তথ্য ও লোগো সেটিং (Shop Profile & Logo)
             </h3>
           </div>
           {savedSuccess && (
@@ -71,7 +73,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. মেসার্স সততা টাইলস ও স্যানিটারি"
+              placeholder="e.g. Demo Tiles and Fittings"
               className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 font-bold text-slate-900 text-sm focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
@@ -83,32 +85,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="দোকানের পূর্ণ ঠিকানা"
-              className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900"
+              className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-slate-700 font-semibold mb-1">ফোন নম্বরসমূহ (Phones) :</label>
-              <input
-                type="text"
-                value={phones}
-                onChange={(e) => setPhones(e.target.value)}
-                placeholder="০১৭১২-৩৪৫৬৭৮, ০১৮১২-৩৪৫৬৭৮"
-                className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 font-mono text-slate-900"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-700 font-semibold mb-1">Web / Email :</label>
-              <input
-                type="text"
-                value={web}
-                onChange={(e) => setWeb(e.target.value)}
-                placeholder="Email: info@shop.com | Web: www.shop.com"
-                className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900"
-              />
-            </div>
+          <div>
+            <label className="block text-slate-700 font-semibold mb-1">মোবাইল নাম্বারসমূহ (Mobile Numbers) :</label>
+            <input
+              type="text"
+              value={phones}
+              onChange={(e) => setPhones(e.target.value)}
+              placeholder="০১৭১২-৩৪৫৬৭৮, ০১৮১২-৩৪৫৬৭৮"
+              className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 font-mono text-slate-900 focus:border-emerald-600 focus:outline-hidden"
+            />
           </div>
 
           <div>
@@ -120,31 +109,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="ভেজা, সিমেন্ট লাগানো ও অতিরিক্ত সময়ের টাইলস সংক্রান্ত শর্তাবলী..."
-              className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 resize-none font-medium leading-relaxed"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-700 font-semibold mb-1">
-              Prepared by (প্রস্তুতকারী - মেমু ও চালানের নিচে স্বাক্ষরের উপরে প্রদর্শিত নাম) :
-            </label>
-            <input
-              type="text"
-              value={preparedBy}
-              onChange={(e) => setPreparedBy(e.target.value)}
-              placeholder="e.g. AnayeT বা প্রস্তুতকারীর নাম"
-              className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 font-medium"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-700 font-semibold mb-1">ফুটার লেখা (প্রিন্টের একদম নিচে) :</label>
-            <input
-              type="text"
-              value={footerText}
-              onChange={(e) => setFooterText(e.target.value)}
-              placeholder="আমাদের সেবায় সন্তুষ্ট থাকলে আবার আসবেন..."
-              className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900"
+              className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 resize-none font-medium leading-relaxed focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
 
@@ -184,6 +149,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
 
         <div className="pt-4 border-t border-slate-200 flex justify-end">
           <button
+            type="button"
             onClick={handleSave}
             className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded cursor-pointer transition shadow-xs flex items-center gap-2 text-xs"
           >
