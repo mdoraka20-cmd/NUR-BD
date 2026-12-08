@@ -32,6 +32,7 @@ import {
   defaultContactsInfo,
   defaultSmsSettings,
 } from './storage';
+import { CATALOG_CATEGORIES, CATALOG_PRODUCTS } from '../data/catalogProducts';
 
 // Recursively strip undefined properties so Firestore setDoc/batch.set never throws
 function sanitizeForFirestore<T>(val: T): T {
@@ -819,6 +820,16 @@ export class FirestoreSyncService {
     }
   }
 
+  private static async deleteDocsByIds(colName: string, docIds: Array<string | number>) {
+    if (docIds.length === 0) return;
+    for (let i = 0; i < docIds.length; i += 400) {
+      const batch = writeBatch(db);
+      const chunk = docIds.slice(i, i + 400);
+      chunk.forEach((id) => batch.delete(doc(db, colName, String(id))));
+      await batch.commit();
+    }
+  }
+
   static async syncClearCollections(targets: string[]) {
     StorageService.clearSelectiveData(targets);
     StorageService.notifyUpdate();
@@ -842,6 +853,128 @@ export class FirestoreSyncService {
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, colName);
       }
+    }
+  }
+
+  static async syncClearDailyTransactionsByRange(fromDate: string, toDate: string) {
+    const { removedInvoiceNos, removedChallanIds } = StorageService.clearInvoicesByDateRange(fromDate, toDate);
+    const removedPaymentIds = StorageService.clearPaymentsByDateRange(fromDate, toDate);
+    const removedTxnIds = StorageService.clearTxnsByDateRange(fromDate, toDate);
+    StorageService.notifyUpdate();
+
+    try {
+      await this.deleteDocsByIds('invoices', removedInvoiceNos);
+      await this.deleteDocsByIds('deliveryChallans', removedChallanIds);
+      await this.deleteDocsByIds('payments', removedPaymentIds);
+      await this.deleteDocsByIds('txns', removedTxnIds);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, 'daily_transactions');
+    }
+  }
+
+  static async syncClearCollectionByDateRange(
+    target: 'invoices' | 'payments' | 'txns' | 'stockInRecords' | 'deliveryChallans' | 'smsLogs',
+    fromDate: string,
+    toDate: string
+  ) {
+    if (target === 'invoices') {
+      const { removedInvoiceNos, removedChallanIds } = StorageService.clearInvoicesByDateRange(fromDate, toDate);
+      StorageService.notifyUpdate();
+      try {
+        await this.deleteDocsByIds('invoices', removedInvoiceNos);
+        await this.deleteDocsByIds('deliveryChallans', removedChallanIds);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'invoices');
+      }
+      return;
+    }
+
+    if (target === 'payments') {
+      const ids = StorageService.clearPaymentsByDateRange(fromDate, toDate);
+      StorageService.notifyUpdate();
+      try {
+        await this.deleteDocsByIds('payments', ids);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'payments');
+      }
+      return;
+    }
+
+    if (target === 'txns') {
+      const ids = StorageService.clearTxnsByDateRange(fromDate, toDate);
+      StorageService.notifyUpdate();
+      try {
+        await this.deleteDocsByIds('txns', ids);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'txns');
+      }
+      return;
+    }
+
+    if (target === 'stockInRecords') {
+      const ids = StorageService.clearStockInRecordsByDateRange(fromDate, toDate);
+      StorageService.notifyUpdate();
+      try {
+        await this.deleteDocsByIds('stockInRecords', ids);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'stockInRecords');
+      }
+      return;
+    }
+
+    if (target === 'deliveryChallans') {
+      const ids = StorageService.clearDeliveryChallansByDateRange(fromDate, toDate);
+      StorageService.notifyUpdate();
+      try {
+        await this.deleteDocsByIds('deliveryChallans', ids);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'deliveryChallans');
+      }
+      return;
+    }
+
+    if (target === 'smsLogs') {
+      const ids = StorageService.clearSmsLogsByDateRange(fromDate, toDate);
+      StorageService.notifyUpdate();
+      try {
+        await this.deleteDocsByIds('smsLogs', ids);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'smsLogs');
+      }
+    }
+  }
+
+  static async syncResetAllProductStockToZero() {
+    const updatedProducts = StorageService.resetAllProductStockToZero();
+    StorageService.notifyUpdate();
+    try {
+      for (let i = 0; i < updatedProducts.length; i += 400) {
+        const batch = writeBatch(db);
+        const chunk = updatedProducts.slice(i, i + 400);
+        chunk.forEach((p) => {
+          batch.set(doc(db, 'products', String(p.id)), sanitizeForFirestore(p));
+        });
+        await batch.commit();
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'products');
+    }
+  }
+
+  static async syncResetAllCustomerOpenDueToZero() {
+    const updatedCustomers = StorageService.resetAllCustomerOpenDueToZero();
+    StorageService.notifyUpdate();
+    try {
+      for (let i = 0; i < updatedCustomers.length; i += 400) {
+        const batch = writeBatch(db);
+        const chunk = updatedCustomers.slice(i, i + 400);
+        chunk.forEach((c) => {
+          batch.set(doc(db, 'customers', String(c.id)), sanitizeForFirestore(c));
+        });
+        await batch.commit();
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'customers');
     }
   }
 
@@ -908,71 +1041,91 @@ export class FirestoreSyncService {
       const usersSnap = await getDocs(collection(db, 'users'));
       if (!metaSnap.exists() && usersSnap.empty) {
         console.log('Fresh Firestore detected. Bootstrapping data to Cloud Firestore...');
-        const batch = writeBatch(db);
+        const ops: Array<{ ref: ReturnType<typeof doc>; data: any }> = [];
 
         const shop = StorageService.getShop();
-        batch.set(doc(db, 'shop', 'config'), sanitizeForFirestore(shop));
+        ops.push({ ref: doc(db, 'shop', 'config'), data: sanitizeForFirestore(shop) });
 
         const products = StorageService.getProducts();
         for (const p of products) {
-          batch.set(doc(db, 'products', String(p.id)), sanitizeForFirestore(p));
+          ops.push({ ref: doc(db, 'products', String(p.id)), data: sanitizeForFirestore(p) });
         }
 
         const customers = StorageService.getCustomers();
         for (const c of customers) {
-          batch.set(doc(db, 'customers', String(c.id)), sanitizeForFirestore(c));
+          ops.push({ ref: doc(db, 'customers', String(c.id)), data: sanitizeForFirestore(c) });
         }
 
         const invoices = StorageService.getInvoices();
         for (const inv of invoices) {
-          batch.set(doc(db, 'invoices', String(inv.no)), sanitizeForFirestore(inv));
+          ops.push({ ref: doc(db, 'invoices', String(inv.no)), data: sanitizeForFirestore(inv) });
         }
 
         const payments = StorageService.getPayments();
         for (const pay of payments) {
-          batch.set(doc(db, 'payments', String(pay.id)), sanitizeForFirestore(pay));
+          ops.push({ ref: doc(db, 'payments', String(pay.id)), data: sanitizeForFirestore(pay) });
         }
 
         const txns = StorageService.getTxns();
         for (const t of txns) {
-          batch.set(doc(db, 'txns', String(t.id)), sanitizeForFirestore(t));
+          ops.push({ ref: doc(db, 'txns', String(t.id)), data: sanitizeForFirestore(t) });
         }
 
         const dealers = StorageService.getDealers();
         for (const d of dealers) {
-          batch.set(doc(db, 'dealers', String(d.id)), sanitizeForFirestore(d));
+          ops.push({ ref: doc(db, 'dealers', String(d.id)), data: sanitizeForFirestore(d) });
         }
 
         const users = StorageService.getUsers();
         for (const u of users) {
-          batch.set(doc(db, 'users', u.id), sanitizeForFirestore(u));
+          ops.push({ ref: doc(db, 'users', u.id), data: sanitizeForFirestore(u) });
         }
 
         const stockIns = StorageService.getStockInRecords();
         for (const s of stockIns) {
-          batch.set(doc(db, 'stockInRecords', String(s.id)), sanitizeForFirestore(s));
+          ops.push({ ref: doc(db, 'stockInRecords', String(s.id)), data: sanitizeForFirestore(s) });
         }
 
         const deliveries = StorageService.getDeliveryChallans();
         for (const ch of deliveries) {
-          batch.set(doc(db, 'deliveryChallans', String(ch.id)), sanitizeForFirestore(ch));
+          ops.push({ ref: doc(db, 'deliveryChallans', String(ch.id)), data: sanitizeForFirestore(ch) });
         }
 
-        batch.set(
-          doc(db, 'metadata', 'lists'),
-          sanitizeForFirestore({
+        ops.push({
+          ref: doc(db, 'metadata', 'lists'),
+          data: sanitizeForFirestore({
             categories: StorageService.getCategories(),
             vendors: StorageService.getVendors(),
             paymentMethods: StorageService.getPaymentMethods(),
             staffPerms: StorageService.getStaffPermissions(),
             bootstrapped: true,
-          })
-        );
+          }),
+        });
 
-        batch.set(doc(db, 'metadata', 'sms_settings'), sanitizeForFirestore(StorageService.getSmsSettings()));
-        batch.set(doc(db, 'metadata', 'contacts'), sanitizeForFirestore(StorageService.getContactsInfo()));
+        ops.push({
+          ref: doc(db, 'metadata', 'sms_settings'),
+          data: sanitizeForFirestore(StorageService.getSmsSettings()),
+        });
+        ops.push({
+          ref: doc(db, 'metadata', 'contacts'),
+          data: sanitizeForFirestore(StorageService.getContactsInfo()),
+        });
+        ops.push({
+          ref: doc(db, 'metadata', 'catalog_seed'),
+          data: sanitizeForFirestore({
+            bootstrapped: true,
+            updatedAt: 'catalog-770-v1',
+          }),
+        });
 
-        await batch.commit();
+        for (let i = 0; i < ops.length; i += 400) {
+          const batch = writeBatch(db);
+          const chunk = ops.slice(i, i + 400);
+          for (const item of chunk) {
+            batch.set(item.ref, item.data);
+          }
+          await batch.commit();
+        }
         console.log('Bootstrap to Cloud Firestore completed successfully!');
       } else {
         const shopSnap = await getDoc(doc(db, 'shop', 'config'));
@@ -980,6 +1133,40 @@ export class FirestoreSyncService {
           await setDoc(
             doc(db, 'shop', 'config'),
             sanitizeForFirestore({ ...shopSnap.data(), name: 'Demo Tiles and Fittings' })
+          );
+        }
+
+        const seedSnap = await getDoc(doc(db, 'metadata', 'catalog_seed'));
+        if (!seedSnap.exists()) {
+          for (let i = 0; i < CATALOG_PRODUCTS.length; i += 400) {
+            const batch = writeBatch(db);
+            const chunk = CATALOG_PRODUCTS.slice(i, i + 400);
+            for (const p of chunk) {
+              batch.set(doc(db, 'products', String(p.id)), sanitizeForFirestore(p));
+            }
+            await batch.commit();
+          }
+
+          const existingCats = metaSnap.exists() && Array.isArray(metaSnap.data()?.categories)
+            ? metaSnap.data()!.categories as string[]
+            : StorageService.getCategories();
+          const mergedCats = Array.from(new Set([...existingCats, ...CATALOG_CATEGORIES])).sort();
+          StorageService.saveCategories(mergedCats);
+
+          await setDoc(
+            doc(db, 'metadata', 'lists'),
+            sanitizeForFirestore({
+              ...(metaSnap.exists() ? metaSnap.data() : {}),
+              categories: mergedCats,
+              bootstrapped: true,
+            })
+          );
+          await setDoc(
+            doc(db, 'metadata', 'catalog_seed'),
+            sanitizeForFirestore({
+              bootstrapped: true,
+              updatedAt: 'catalog-770-v1',
+            })
           );
         }
       }

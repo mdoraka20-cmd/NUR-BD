@@ -29,6 +29,9 @@ import {
   Megaphone,
   Power,
   MessageSquare,
+  Calendar,
+  BarChart3,
+  RotateCcw,
 } from 'lucide-react';
 
 interface AdminControlViewProps {
@@ -116,19 +119,35 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   const [dataErrorMsg, setDataErrorMsg] = useState('');
   const [isDataBusy, setIsDataBusy] = useState(false);
   const [selectedDeleteTargets, setSelectedDeleteTargets] = useState<string[]>([]);
+  const [reportResetFrom, setReportResetFrom] = useState<string>(() => getTodayLocalDateStr());
+  const [reportResetTo, setReportResetTo] = useState<string>(() => getTodayLocalDateStr());
   const [pendingChallanSearch, setPendingChallanSearch] = useState('');
   const [pendingChallanDeleteTarget, setPendingChallanDeleteTarget] = useState<Invoice | null>(null);
   const [deliveryHistorySearch, setDeliveryHistorySearch] = useState('');
   const [deliveryHistoryDeleteTarget, setDeliveryHistoryDeleteTarget] = useState<DeliveryChallan | null>(null);
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<{
     isOpen: boolean;
-    targets: string[];
+    action:
+      | { kind: 'collections'; targets: string[] }
+      | { kind: 'daily_range'; fromDate: string; toDate: string }
+      | {
+          kind: 'collection_range';
+          target: 'invoices' | 'payments' | 'txns' | 'stockInRecords' | 'deliveryChallans' | 'smsLogs';
+          fromDate: string;
+          toDate: string;
+        }
+      | { kind: 'reset_stock_zero' }
+      | { kind: 'reset_customer_opendue' }
+      | null;
     title: string;
+    targetSummary: string;
     description: string;
+    confirmBtnText?: string;
   }>({
     isOpen: false,
-    targets: [],
+    action: null,
     title: '',
+    targetSummary: '',
     description: '',
   });
 
@@ -649,31 +668,60 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     );
   };
 
-  const openConfirmDeleteModal = (targets: string[], title: string, description: string) => {
+  const openConfirmDeleteModal = (
+    action: NonNullable<typeof deleteConfirmModal.action>,
+    title: string,
+    targetSummary: string,
+    description: string,
+    confirmBtnText?: string
+  ) => {
     setDeleteConfirmModal({
       isOpen: true,
-      targets,
+      action,
       title,
+      targetSummary,
       description,
+      confirmBtnText,
     });
   };
 
   const executeConfirmedDelete = async () => {
-    const targets = deleteConfirmModal.targets;
-    if (targets.length === 0) return;
+    const action = deleteConfirmModal.action;
+    if (!action) return;
 
     setIsDataBusy(true);
     setDataErrorMsg('');
     setDataStatusMsg('');
     try {
-      await FirestoreSyncService.syncClearCollections(targets);
+      let successMsg = 'নির্বাচিত ডাটা সফলভাবে স্থায়ীভাবে মুছে ফেলা হয়েছে এবং ক্লাউডে সিঙ্ক হয়েছে।';
+      if (action.kind === 'collections') {
+        await FirestoreSyncService.syncClearCollections(action.targets);
+        setSelectedDeleteTargets((prev) => prev.filter((k) => !action.targets.includes(k)));
+      } else if (action.kind === 'daily_range') {
+        await FirestoreSyncService.syncClearDailyTransactionsByRange(action.fromDate, action.toDate);
+        successMsg = `ডেইলি ট্রাঞ্জেকশান রিপোর্ট (${action.fromDate} থেকে ${action.toDate}) সফলভাবে ডিলেট ও রিসেট করা হয়েছে।`;
+      } else if (action.kind === 'collection_range') {
+        await FirestoreSyncService.syncClearCollectionByDateRange(action.target, action.fromDate, action.toDate);
+        successMsg = `নির্বাচিত তারিখের (${action.fromDate} থেকে ${action.toDate}) রিপোর্ট ডাটা সফলভাবে ডিলেট ও ক্লাউডে সিঙ্ক হয়েছে।`;
+      } else if (action.kind === 'reset_stock_zero') {
+        await FirestoreSyncService.syncResetAllProductStockToZero();
+        successMsg = 'সকল পণ্যের বর্তমান স্টক (Box/Piece/Sft) ০ হিসেবে রিসেট করা হয়েছে (পণ্য তালিকা অক্ষুণ্ণ আছে)।';
+      } else if (action.kind === 'reset_customer_opendue') {
+        await FirestoreSyncService.syncResetAllCustomerOpenDueToZero();
+        successMsg = 'সকল গ্রাহকের পূর্বের বাকি (Opening Due) ০ হিসেবে রিসেট করা হয়েছে।';
+      }
       onDataChanged();
-      setSelectedDeleteTargets([]);
-      setDeleteConfirmModal({ isOpen: false, targets: [], title: '', description: '' });
-      setDataStatusMsg('নির্বাচিত ডাটা সফলভাবে স্থায়ীভাবে মুছে ফেলা হয়েছে এবং ক্লাউডে সিঙ্ক হয়েছে।');
-      setTimeout(() => setDataStatusMsg(''), 5000);
+      setDeleteConfirmModal({
+        isOpen: false,
+        action: null,
+        title: '',
+        targetSummary: '',
+        description: '',
+      });
+      setDataStatusMsg(successMsg);
+      setTimeout(() => setDataStatusMsg(''), 5500);
     } catch {
-      setDataErrorMsg('ডাটা ডিলিট করতে সমস্যা হয়েছে।');
+      setDataErrorMsg('ডাটা ডিলিট/রিসেট করতে সমস্যা হয়েছে। পুনরায় চেষ্টা করুন।');
     } finally {
       setIsDataBusy(false);
     }
@@ -746,16 +794,59 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     [propProducts, storageTick]
   );
 
+  const allPaymentsList = propPayments || StorageService.getPayments();
+  const allTxnsList = propTxns || StorageService.getTxns();
+  const allProductsList = propProducts || StorageService.getProducts();
+  const allStockInList = React.useMemo(() => StorageService.getStockInRecords(), [propProducts, storageTick]);
+  const allDeliveriesList = React.useMemo(() => StorageService.getDeliveryChallans(), [invoices, storageTick]);
+  const allSmsLogsList = React.useMemo(() => StorageService.getSmsLogs(), [storageTick]);
+
+  const rangeMatch = (dateStr?: string) => {
+    const d = (dateStr || '').slice(0, 10);
+    if (!d) return false;
+    return (!reportResetFrom || d >= reportResetFrom) && (!reportResetTo || d <= reportResetTo);
+  };
+
+  const rangeInvoicesCount = invoices.filter((inv) => rangeMatch(inv.date)).length;
+  const rangePaymentsCount = allPaymentsList.filter((p) => rangeMatch(p.date)).length;
+  const rangeTxnsCount = allTxnsList.filter((t) => rangeMatch(t.date)).length;
+  const rangeStockInCount = allStockInList.filter((r) => rangeMatch(r.date)).length;
+  const rangeDeliveriesCount = allDeliveriesList.filter((ch) => rangeMatch(ch.date)).length;
+  const rangeSmsLogsCount = allSmsLogsList.filter((l) => rangeMatch(l.date)).length;
+  const rangeDailyTotalCount = rangeInvoicesCount + rangePaymentsCount + rangeTxnsCount;
+
+  const setPresetReportRange = (preset: 'today' | '7days' | 'month') => {
+    const today = getTodayLocalDateStr();
+    if (preset === 'today') {
+      setReportResetFrom(today);
+      setReportResetTo(today);
+      return;
+    }
+    const now = new Date();
+    if (preset === '7days') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 6);
+      const y = start.getFullYear();
+      const m = String(start.getMonth() + 1).padStart(2, '0');
+      const d = String(start.getDate()).padStart(2, '0');
+      setReportResetFrom(`${y}-${m}-${d}`);
+      setReportResetTo(today);
+      return;
+    }
+    setReportResetFrom(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`);
+    setReportResetTo(today);
+  };
+
   const deleteCatalogOptions: Array<{ key: string; label: string; count: number; desc: string }> = [
     { key: 'invoices', label: 'বিক্রয় চালান / মেমু (Invoices)', count: invoices.length, desc: 'সকল বিক্রয়ের বিল ও মেমু' },
-    { key: 'payments', label: 'টাকা জমার রশিদ (Pay Receipts)', count: (propPayments || StorageService.getPayments()).length, desc: 'সকল ক্রেতার জমা রশিদ' },
-    { key: 'txns', label: 'আয়-ব্যয় হিসাব (Income/Expense)', count: (propTxns || StorageService.getTxns()).length, desc: 'দোকানের সকল খরচ ও আয় এন্ট্রি' },
+    { key: 'payments', label: 'টাকা জমার রশিদ (Pay Receipts)', count: allPaymentsList.length, desc: 'সকল ক্রেতার জমা রশিদ' },
+    { key: 'txns', label: 'আয়-ব্যয় হিসাব (Income/Expense)', count: allTxnsList.length, desc: 'দোকানের সকল খরচ ও আয় এন্ট্রি' },
     { key: 'stockInRecords', label: 'স্টক ইন রেকর্ড (Stock In)', count: stockInRecordsCount, desc: 'ভেন্ডর ক্রয় ও স্টক ইন ইতিহাস' },
-    { key: 'deliveryChallans', label: 'ডেলিভারি চালান (Delivery Challans)', count: StorageService.getDeliveryChallans().length, desc: 'ট্রিপ ভিত্তিক মাল ডেলিভারি রেকর্ড' },
+    { key: 'deliveryChallans', label: 'ডেলিভারি চালান (Delivery Challans)', count: allDeliveriesList.length, desc: 'ট্রিপ ভিত্তিক মাল ডেলিভারি রেকর্ড' },
     { key: 'customers', label: 'গ্রাহক তালিকা (Customers)', count: customers.length, desc: 'সকল কাস্টমার প্রোফাইল' },
-    { key: 'products', label: 'পণ্য ও স্টক (Products)', count: (propProducts || StorageService.getProducts()).length, desc: 'সকল পণ্য ক্যাটালগ ও স্টক' },
+    { key: 'products', label: 'পণ্য ও স্টক (Products)', count: allProductsList.length, desc: 'সকল পণ্য ক্যাটালগ ও স্টক' },
     { key: 'dealers', label: 'ডিলার মাস্টার (Dealers)', count: dealers.length, desc: 'সংরক্ষিত ডিল ও রেফারেন্স তালিকা' },
-    { key: 'smsLogs', label: 'SMS ইতিহাস ও রিপোর্ট (SMS Logs)', count: StorageService.getSmsLogs().length, desc: 'পাঠানো SMS লগ, ডেলিভারি রিপোর্ট ও খরচ' },
+    { key: 'smsLogs', label: 'SMS ইতিহাস ও রিপোর্ট (SMS Logs)', count: allSmsLogsList.length, desc: 'পাঠানো SMS লগ, ডেলিভারি রিপোর্ট ও খরচ' },
   ];
 
   return (
@@ -2138,46 +2229,461 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               </div>
             </div>
 
+            {/* Report-Wise & Daily Transaction Reset Card */}
+            <div className="bg-white rounded-lg border border-amber-300 p-4 shadow-xs space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-amber-200">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-amber-700" />
+                    রিপোর্ট ও ট্রাঞ্জেকশান আলাদাভাবে রিসেট / ডিলেট (Report-Wise & Daily Transaction Reset)
+                  </h3>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    ডেইলি ট্রাঞ্জেকশান রিপোর্ট সহ প্রতিটি রিপোর্টের ডাটা আলাদাভাবে নির্দিষ্ট তারিখ অথবা সম্পূর্ণ রিসেট/ডিলেট করুন। যেকোনো ডিলিটে ক্লিক করলে ওয়ার্নিং মেসেজ আসবে।
+                  </p>
+                </div>
+
+                {/* Date Range Picker for Report Reset */}
+                <div className="flex flex-wrap items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                  <Calendar className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-slate-700">থেকে:</span>
+                    <input
+                      type="date"
+                      value={reportResetFrom}
+                      onChange={(e) => setReportResetFrom(e.target.value)}
+                      className="bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-mono text-slate-800"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-slate-700">পর্যন্ত:</span>
+                    <input
+                      type="date"
+                      value={reportResetTo}
+                      onChange={(e) => setReportResetTo(e.target.value)}
+                      className="bg-white border border-slate-300 rounded px-1.5 py-1 text-[11px] font-mono text-slate-800"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setPresetReportRange('today')}
+                      className="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded text-[10px] font-bold text-amber-900 cursor-pointer"
+                    >
+                      আজকে
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPresetReportRange('7days')}
+                      className="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded text-[10px] font-bold text-amber-900 cursor-pointer"
+                    >
+                      ৭ দিন
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPresetReportRange('month')}
+                      className="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded text-[10px] font-bold text-amber-900 cursor-pointer"
+                    >
+                      এই মাস
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {/* 1. Daily Transaction Report Reset */}
+                <div className="p-3 rounded-lg border border-rose-200 bg-rose-50/40 flex flex-col justify-between gap-2.5">
+                  <div>
+                    <div className="font-bold text-slate-900 text-xs flex items-center justify-between gap-1">
+                      <span>১. ডেইলি ট্রাঞ্জেকশান রিপোর্ট (Daily Transaction)</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      বিক্রয় চালান ({rangeInvoicesCount}), জমা রশিদ ({rangePaymentsCount}) এবং আয়-ব্যয় ({rangeTxnsCount}) সহ ডেইলি রিপোর্ট রিসেট।
+                    </p>
+                    <div className="mt-1.5 text-[10px] font-mono font-bold text-rose-800 bg-rose-100/80 px-2 py-0.5 rounded inline-block">
+                      নির্বাচিত তারিখে: {rangeDailyTotalCount} টি | মোট: {invoices.length + allPaymentsList.length + allTxnsList.length} টি
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isDataBusy || rangeDailyTotalCount === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'daily_range', fromDate: reportResetFrom, toDate: reportResetTo },
+                          '⚠️ সতর্কতা! আপনি কি নিশ্চিত? (Daily Transaction Reset)',
+                          `ডেইলি ট্রাঞ্জেকশান রিপোর্ট (${reportResetFrom} থেকে ${reportResetTo}) — মোট ${rangeDailyTotalCount} টি এন্ট্রি`,
+                          `সাবধান! ${reportResetFrom} থেকে ${reportResetTo} তারিখের মধ্যকার ${rangeInvoicesCount} টি বিক্রয় চালান, ${rangePaymentsCount} টি জমা রশিদ এবং ${rangeTxnsCount} টি আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত (Are you sure)?`,
+                          'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                        )
+                      }
+                      className="flex-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      তারিখ অনুযায়ী ডিলেট ({rangeDailyTotalCount})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDataBusy || invoices.length + allPaymentsList.length + allTxnsList.length === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'collections', targets: ['invoices', 'payments', 'txns'] },
+                          '⚠️ সতর্কতা! সকল ডেইলি ট্রাঞ্জেকশান রিসেট',
+                          `সকল তারিখের ডেইলি ট্রাঞ্জেকশান (${invoices.length} চালান, ${allPaymentsList.length} জমা, ${allTxnsList.length} আয়-ব্যয়)`,
+                          'সাবধান! এর ফলে সকল তারিখের সমস্ত বিক্রয় চালান, টাকা জমার রশিদ এবং আয়-ব্যয় হিসাব স্থায়ীভাবে মুছে যাবে। কাস্টমার ও পণ্য তালিকা অক্ষুণ্ণ থাকবে। আপনি কি নিশ্চিত?',
+                          'হ্যাঁ, আমি নিশ্চিত — সব রিসেট করুন'
+                        )
+                      }
+                      className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      সব রিসেট
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2. Sales & Invoice Reports */}
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2.5">
+                  <div>
+                    <div className="font-bold text-slate-900 text-xs">২. সেলস ও চালান রিপোর্ট (Sales Reports)</div>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      তারিখভিত্তিক, পণ্যভিত্তিক, নগদ/বাকি ও ডিলারভিত্তিক সেলস রিপোর্টের মূল চালান ডাটা।
+                    </p>
+                    <div className="mt-1.5 text-[10px] font-mono font-bold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded inline-block">
+                      নির্বাচিত তারিখে: {rangeInvoicesCount} টি | মোট: {invoices.length} টি
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isDataBusy || rangeInvoicesCount === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'collection_range', target: 'invoices', fromDate: reportResetFrom, toDate: reportResetTo },
+                          '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
+                          `বিক্রয় চালান (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeInvoicesCount} টি`,
+                          `সাবধান! নির্বাচিত তারিখের ${rangeInvoicesCount} টি বিক্রয় চালান ও সংশ্লিষ্ট ডেলিভারি রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
+                          'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                        )
+                      }
+                      className="flex-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      তারিখ অনুযায়ী ({rangeInvoicesCount})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDataBusy || invoices.length === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'collections', targets: ['invoices'] },
+                          '⚠️ সতর্কতা! সকল সেলস রিপোর্ট রিসেট',
+                          `সকল বিক্রয় চালান — ${invoices.length} টি`,
+                          'সাবধান! সকল তারিখের সমস্ত বিক্রয় চালান ও সেলস রিপোর্টের ডাটা স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?',
+                          'হ্যাঁ, আমি নিশ্চিত — সব মুছুন'
+                        )
+                      }
+                      className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      সব রিসেট
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3. Pay Receipts Report */}
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2.5">
+                  <div>
+                    <div className="font-bold text-slate-900 text-xs">৩. টাকা জমা ও কালেকশন রিপোর্ট (Payments)</div>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      কাস্টমার জমা রশিদ ও দৈনিক কালেকশন রিপোর্টের এন্ট্রি আলাদাভাবে রিসেট করুন।
+                    </p>
+                    <div className="mt-1.5 text-[10px] font-mono font-bold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded inline-block">
+                      নির্বাচিত তারিখে: {rangePaymentsCount} টি | মোট: {allPaymentsList.length} টি
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isDataBusy || rangePaymentsCount === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'collection_range', target: 'payments', fromDate: reportResetFrom, toDate: reportResetTo },
+                          '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
+                          `জমা রশিদ (${reportResetFrom} থেকে ${reportResetTo}) — ${rangePaymentsCount} টি`,
+                          `সাবধান! নির্বাচিত তারিখের ${rangePaymentsCount} টি টাকা জমার রশিদ স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
+                          'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                        )
+                      }
+                      className="flex-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      তারিখ অনুযায়ী ({rangePaymentsCount})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDataBusy || allPaymentsList.length === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'collections', targets: ['payments'] },
+                          '⚠️ সতর্কতা! সকল জমা রশিদ রিসেট',
+                          `সকল টাকা জমার রশিদ — ${allPaymentsList.length} টি`,
+                          'সাবধান! সকল তারিখের সমস্ত জমা রশিদ স্থায়ীভাবে মুছে যাবে এবং কাস্টমারদের বকেয়া হিসাব পরিবর্তিত হবে। আপনি কি নিশ্চিত?',
+                          'হ্যাঁ, আমি নিশ্চিত — সব মুছুন'
+                        )
+                      }
+                      className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      সব রিসেট
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4. Income & Expense Report */}
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2.5">
+                  <div>
+                    <div className="font-bold text-slate-900 text-xs">৪. আয়-ব্যয় হিসাব রিপোর্ট (Income & Expense)</div>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      দোকানের দৈনিক অন্যান্য আয় ও খরচের হিসাব নির্দিষ্ট তারিখ বা সম্পূর্ণ রিসেট করুন।
+                    </p>
+                    <div className="mt-1.5 text-[10px] font-mono font-bold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded inline-block">
+                      নির্বাচিত তারিখে: {rangeTxnsCount} টি | মোট: {allTxnsList.length} টি
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isDataBusy || rangeTxnsCount === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'collection_range', target: 'txns', fromDate: reportResetFrom, toDate: reportResetTo },
+                          '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
+                          `আয়-ব্যয় হিসাব (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeTxnsCount} টি`,
+                          `সাবধান! নির্বাচিত তারিখের ${rangeTxnsCount} টি আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
+                          'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                        )
+                      }
+                      className="flex-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      তারিখ অনুযায়ী ({rangeTxnsCount})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDataBusy || allTxnsList.length === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'collections', targets: ['txns'] },
+                          '⚠️ সতর্কতা! সকল আয়-ব্যয় রিসেট',
+                          `সকল আয়-ব্যয় হিসাব — ${allTxnsList.length} টি`,
+                          'সাবধান! সকল তারিখের সমস্ত আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?',
+                          'হ্যাঁ, আমি নিশ্চিত — সব মুছুন'
+                        )
+                      }
+                      className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      সব রিসেট
+                    </button>
+                  </div>
+                </div>
+
+                {/* 5. Stock Report Balance Reset & Stock-In/Delivery */}
+                <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50/40 flex flex-col justify-between gap-2.5">
+                  <div>
+                    <div className="font-bold text-slate-900 text-xs">৫. স্টক রিপোর্ট ও গোডাউন রিসেট (Stock Report)</div>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      পণ্য তালিকা ({allProductsList.length} টি) অক্ষুণ্ণ রেখে সকল পণ্যের স্টক ০ করুন অথবা স্টক-ইন/ডেলিভারি মুছুন।
+                    </p>
+                    <div className="mt-1.5 text-[10px] font-mono font-bold text-indigo-900 bg-indigo-100/80 px-2 py-0.5 rounded inline-block">
+                      স্টক-ইন: {rangeStockInCount}/{allStockInList.length} | ডেলিভারি: {rangeDeliveriesCount}/{allDeliveriesList.length}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isDataBusy || allProductsList.length === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'reset_stock_zero' },
+                          '⚠️ সতর্কতা! সকল স্টক ব্যালেন্স ০ রিসেট',
+                          `${allProductsList.length} টি পণ্যের বর্তমান স্টক (Box / Piece / Sft) = ০`,
+                          `সাবধান! এর ফলে সকল ${allProductsList.length} টি পণ্যের বর্তমান স্টক পরিমাণ ০ হয়ে যাবে, তবে পণ্যের নাম, কোড ও রেট অক্ষুণ্ণ থাকবে। আপনি কি নিশ্চিত?`,
+                          'হ্যাঁ, আমি নিশ্চিত — স্টক ০ করুন'
+                        )
+                      }
+                      className="w-full px-2.5 py-1.5 bg-indigo-700 hover:bg-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      সব পণ্যের স্টক ০ রিসেট (পণ্য তালিকা থাকবে)
+                    </button>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isDataBusy || rangeStockInCount === 0}
+                        onClick={() =>
+                          openConfirmDeleteModal(
+                            { kind: 'collection_range', target: 'stockInRecords', fromDate: reportResetFrom, toDate: reportResetTo },
+                            '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
+                            `স্টক-ইন রেকর্ড (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeStockInCount} টি`,
+                            `সাবধান! নির্বাচিত তারিখের ${rangeStockInCount} টি স্টক-ইন রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
+                            'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                          )
+                        }
+                        className="flex-1 px-2 py-1 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white rounded font-bold text-[10px] cursor-pointer transition"
+                      >
+                        স্টক-ইন ডিলেট ({rangeStockInCount})
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDataBusy || rangeDeliveriesCount === 0}
+                        onClick={() =>
+                          openConfirmDeleteModal(
+                            { kind: 'collection_range', target: 'deliveryChallans', fromDate: reportResetFrom, toDate: reportResetTo },
+                            '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
+                            `ডেলিভারি চালান (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeDeliveriesCount} টি`,
+                            `সাবধান! নির্বাচিত তারিখের ${rangeDeliveriesCount} টি ডেলিভারি চালান রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
+                            'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                          )
+                        }
+                        className="flex-1 px-2 py-1 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white rounded font-bold text-[10px] cursor-pointer transition"
+                      >
+                        ডেলিভারি ডিলেট ({rangeDeliveriesCount})
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 6. Customer Due & SMS Reports */}
+                <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2.5">
+                  <div>
+                    <div className="font-bold text-slate-900 text-xs">৬. ক্রেতা বকেয়া, ডিলার ও SMS রিপোর্ট</div>
+                    <p className="text-[11px] text-slate-600 mt-1">
+                      কাস্টমারের পূর্বের বাকি (Open Due) ০ করা, ডিলার ও তারিখভিত্তিক SMS লগ রিসেট করুন।
+                    </p>
+                    <div className="mt-1.5 text-[10px] font-mono font-bold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded inline-block">
+                      গ্রাহক: {customers.length} | ডিলার: {dealers.length} | SMS: {rangeSmsLogsCount}/{allSmsLogsList.length}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isDataBusy || customers.length === 0}
+                      onClick={() =>
+                        openConfirmDeleteModal(
+                          { kind: 'reset_customer_opendue' },
+                          '⚠️ সতর্কতা! ক্রেতার পূর্বের বাকি ০ রিসেট',
+                          `সকল ${customers.length} জন কাস্টমারের পূর্বের বাকি (Open Due) = ০`,
+                          `সাবধান! এর ফলে সকল কাস্টমারের প্রোফাইলে থাকা পূর্বের বাকি (Opening Due) ০ হয়ে যাবে (চালানের বাকি অক্ষুণ্ণ থাকবে)। আপনি কি নিশ্চিত?`,
+                          'হ্যাঁ, আমি নিশ্চিত — বাকি ০ করুন'
+                        )
+                      }
+                      className="w-full px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      সকল কাস্টমারের পূর্বের বাকি ০ রিসেট
+                    </button>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isDataBusy || rangeSmsLogsCount === 0}
+                        onClick={() =>
+                          openConfirmDeleteModal(
+                            { kind: 'collection_range', target: 'smsLogs', fromDate: reportResetFrom, toDate: reportResetTo },
+                            '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
+                            `SMS লগ ও রিপোর্ট (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeSmsLogsCount} টি`,
+                            `সাবধান! নির্বাচিত তারিখের ${rangeSmsLogsCount} টি SMS রিপোর্ট লগ স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
+                            'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                          )
+                        }
+                        className="flex-1 px-2 py-1 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white rounded font-bold text-[10px] cursor-pointer transition"
+                      >
+                        SMS লগ ({rangeSmsLogsCount})
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDataBusy || dealers.length === 0}
+                        onClick={() =>
+                          openConfirmDeleteModal(
+                            { kind: 'collections', targets: ['dealers'] },
+                            '⚠️ সতর্কতা! সকল ডিলার তালিকা ডিলেট',
+                            `সকল ডিলার মাস্টার — ${dealers.length} টি`,
+                            `সাবধান! সংরক্ষিত সকল ${dealers.length} জন ডিলার তালিকা স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
+                            'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                          )
+                        }
+                        className="flex-1 px-2 py-1 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white rounded font-bold text-[10px] cursor-pointer transition"
+                      >
+                        ডিলার ({dealers.length})
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* Selective & Full Data Delete Card */}
             <div className="bg-white rounded-lg border border-rose-300 p-4 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-rose-200">
                 <div>
                   <h3 className="font-bold text-sm text-rose-800 flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-rose-600" />
-                    ডাটা ডিলিট কন্ট্রোল (Selective & Full Data Delete)
+                    সকল ডাটা আলাদাভাবে ও একসাথে ডিলিট কন্ট্রোল (Individual & Full Data Delete)
                   </h3>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    প্রয়োজন অনুযায়ী নির্দিষ্ট বিভাগের ডাটা অথবা সম্পূর্ণ ব্যবসার ডাটা স্থায়ীভাবে মুছে ফেলুন (ইউজার একাউন্ট অক্ষুণ্ণ থাকবে)।
+                    প্রতিটি বিভাগের কার্ড থেকে সরাসরি আলাদাভাবে ডিলিট করুন অথবা টিক দিয়ে একসাথে একাধিক বিভাগ মুছে ফেলুন (ইউজার লগিন অক্ষুণ্ণ থাকবে)।
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {deleteCatalogOptions.map((opt) => {
                   const isChecked = selectedDeleteTargets.includes(opt.key);
                   return (
-                    <label
+                    <div
                       key={opt.key}
-                      className={`p-3 rounded-lg border cursor-pointer transition flex items-start justify-between gap-2 ${
+                      className={`p-3 rounded-lg border transition flex flex-col justify-between gap-2.5 ${
                         isChecked
                           ? 'bg-rose-50 border-rose-500 shadow-2xs'
                           : 'bg-slate-50 border-slate-200 hover:border-slate-300'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 text-xs">{opt.label}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</div>
-                        <div className="mt-1 font-mono font-bold text-slate-700 text-[11px]">
-                          মোট রেকর্ড: {opt.count}
+                      <label className="flex items-start justify-between gap-2 cursor-pointer">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 text-xs">{opt.label}</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</div>
+                          <div className="mt-1 font-mono font-bold text-slate-700 text-[11px]">
+                            মোট রেকর্ড: {opt.count} টি
+                          </div>
                         </div>
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleDeleteTarget(opt.key)}
+                          className="w-4 h-4 mt-0.5 accent-rose-600 cursor-pointer shrink-0"
+                        />
+                      </label>
+
+                      <div className="pt-2 border-t border-slate-200/80 flex justify-end">
+                        <button
+                          type="button"
+                          disabled={isDataBusy || opt.count === 0}
+                          onClick={() =>
+                            openConfirmDeleteModal(
+                              { kind: 'collections', targets: [opt.key] },
+                              `⚠️ সতর্কতা! আপনি কি নিশ্চিত?`,
+                              `${opt.label} — মোট ${opt.count} টি রেকর্ড`,
+                              `সাবধান! আপনি "${opt.label}" বিভাগের সকল (${opt.count} টি) ডাটা স্থায়ীভাবে মুছে ফেলতে যাচ্ছেন। ডিলিট করলে এই তথ্য আর ফিরিয়ে আনা যাবে না (Are you sure?)।`,
+                              'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                            )
+                          }
+                          className="px-2.5 py-1 bg-rose-100 hover:bg-rose-700 text-rose-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed border border-rose-300 rounded font-bold text-[11px] transition cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          আলাদা ডিলেট ({opt.count})
+                        </button>
                       </div>
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => toggleDeleteTarget(opt.key)}
-                        className="w-4 h-4 mt-0.5 accent-rose-600 cursor-pointer shrink-0"
-                      />
-                    </label>
+                    </div>
                   );
                 })}
               </div>
@@ -2186,13 +2692,19 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <button
                   type="button"
                   disabled={selectedDeleteTargets.length === 0 || isDataBusy}
-                  onClick={() =>
+                  onClick={() => {
+                    const labels = deleteCatalogOptions
+                      .filter((o) => selectedDeleteTargets.includes(o.key))
+                      .map((o) => `${o.label} (${o.count})`)
+                      .join(', ');
                     openConfirmDeleteModal(
-                      selectedDeleteTargets,
-                      'নির্বাচিত ডাটা স্থায়ীভাবে মুছে ফেলুন',
-                      `আপনি নির্বাচিত ${selectedDeleteTargets.length} টি বিভাগের সকল ডাটা মুছে ফেলতে যাচ্ছেন। এই কাজটি আর ফিরিয়ে আনা যাবে না।`
-                    )
-                  }
+                      { kind: 'collections', targets: selectedDeleteTargets },
+                      '⚠️ সতর্কতা! নির্বাচিত ডাটা স্থায়ীভাবে মুছে ফেলুন',
+                      `নির্বাচিত ${selectedDeleteTargets.length} টি বিভাগ: ${labels}`,
+                      `সাবধান! আপনি নির্বাচিত ${selectedDeleteTargets.length} টি বিভাগের সকল ডাটা স্থায়ীভাবে মুছে ফেলতে যাচ্ছেন। এই কাজটি আর ফিরিয়ে আনা যাবে না (Are you sure?)।`,
+                      'হ্যাঁ, আমি নিশ্চিত — নির্বাচিত ডাটা মুছুন'
+                    );
+                  }}
                   className="px-4 py-2.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg font-bold cursor-pointer transition flex items-center justify-center gap-2"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -2204,9 +2716,11 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   disabled={isDataBusy}
                   onClick={() =>
                     openConfirmDeleteModal(
-                      ['all'],
-                      'সম্পূর্ণ ব্যবসার ডাটা মুছুন (Full Data Wipe)',
-                      'সতর্কতা: এর ফলে সকল চালান, জমা, আয়-ব্যয়, স্টক-ইন, ডেলিভারি চালান, ক্রেতা, পণ্য ও ডিলার তথ্য স্থায়ীভাবে মুছে যাবে। শুধুমাত্র ইউজার লগিন একাউন্ট থাকবে। আগে ব্যাকআপ ডাউনলোড করে নেওয়ার পরামর্শ দেওয়া হলো।'
+                      { kind: 'collections', targets: ['all'] },
+                      '⚠️ চরম সতর্কতা! সম্পূর্ণ ব্যবসার ডাটা মুছুন (Full Data Wipe)',
+                      'সকল চালান, জমা রশিদ, আয়-ব্যয়, স্টক-ইন, ডেলিভারি, ক্রেতা, পণ্য, ডিলার ও SMS লগ',
+                      'সাবধান! এর ফলে সকল চালান, জমা, আয়-ব্যয়, স্টক-ইন, ডেলিভারি চালান, ক্রেতা, পণ্য, ডিলার ও SMS লগ স্থায়ীভাবে মুছে যাবে। শুধুমাত্র ইউজার লগিন একাউন্ট থাকবে। আগে ব্যাকআপ ডাউনলোড করে নেওয়ার পরামর্শ দেওয়া হলো। আপনি কি নিশ্চিত?',
+                      'হ্যাঁ, আমি নিশ্চিত — সব মুছে ফেলুন'
                     )
                   }
                   className="px-4 py-2.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white rounded-lg font-bold cursor-pointer transition flex items-center justify-center gap-2"
@@ -2402,16 +2916,23 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       {/* Delete Confirmation Modal (In-App, No window.confirm) */}
       {deleteConfirmModal.isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full border border-rose-300 overflow-hidden text-xs">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full border-2 border-rose-400 overflow-hidden text-xs">
             <div className="bg-rose-900 text-white px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-300" />
+                <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
                 <h3 className="font-bold text-sm">{deleteConfirmModal.title}</h3>
               </div>
               <button
                 type="button"
+                disabled={isDataBusy}
                 onClick={() =>
-                  setDeleteConfirmModal({ isOpen: false, targets: [], title: '', description: '' })
+                  setDeleteConfirmModal({
+                    isOpen: false,
+                    action: null,
+                    title: '',
+                    targetSummary: '',
+                    description: '',
+                  })
                 }
                 className="text-rose-200 hover:text-white cursor-pointer"
               >
@@ -2419,17 +2940,36 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               </button>
             </div>
 
-            <div className="p-4 space-y-4">
+            <div className="p-4 space-y-3">
+              {deleteConfirmModal.targetSummary && (
+                <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 text-rose-950 font-bold">
+                  টার্গেট: {deleteConfirmModal.targetSummary}
+                </div>
+              )}
+
               <p className="text-slate-700 leading-relaxed font-medium">
                 {deleteConfirmModal.description}
               </p>
+
+              <div className="bg-amber-50 border border-amber-300 rounded p-2.5 text-[11px] text-amber-900 font-semibold flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  সতর্কবার্তা (Warning): ডিলিট বা রিসেট করার আগে প্রয়োজনে উপরের বাটন থেকে ব্যাকআপ (JSON) ডাউনলোড করে রাখুন। একবার মুছে ফেললে ডাটা আর ফেরত পাওয়া যাবে না।
+                </span>
+              </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
                 <button
                   type="button"
                   disabled={isDataBusy}
                   onClick={() =>
-                    setDeleteConfirmModal({ isOpen: false, targets: [], title: '', description: '' })
+                    setDeleteConfirmModal({
+                      isOpen: false,
+                      action: null,
+                      title: '',
+                      targetSummary: '',
+                      description: '',
+                    })
                   }
                   className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer transition"
                 >
@@ -2442,7 +2982,9 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   className="px-4 py-2 bg-rose-700 hover:bg-rose-600 disabled:opacity-50 text-white rounded font-bold cursor-pointer transition flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  {isDataBusy ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন'}
+                  {isDataBusy
+                    ? 'প্রসেস হচ্ছে...'
+                    : deleteConfirmModal.confirmBtnText || 'হ্যাঁ, আমি নিশ্চিত — স্থায়ীভাবে মুছে ফেলুন'}
                 </button>
               </div>
             </div>

@@ -17,6 +17,7 @@ import {
 } from '../types';
 import { getTodayLocalDateStr } from '../utils/numberWords';
 import { DEFAULT_SMS_TEMPLATES } from '../utils/smsUtils';
+import { CATALOG_CATEGORIES, CATALOG_PRODUCTS } from '../data/catalogProducts';
 
 // Isolated storage keys for the new demo.orsit.xyz tenant so existing user data is never touched or collided with
 const STORAGE_KEYS = {
@@ -62,20 +63,23 @@ export const defaultContactsInfo: ContactsInfo = {
     'আপনার সার্ভিসের মেয়াদ ১০-১০-২০২৭ তারিখ পর্যন্ত ,দয়া করে শেষ হয়ার পূর্বেই আপনার সার্ভার ফি পরিশোধ করুণ',
 };
 
-export const defaultCategories: string[] = [
-  'Wall Tiles',
-  'Floor Tiles',
-  'Glazed Rustic Wall',
-  'Floor Polished 16x16',
-  'Porcelain Nano Floor 24x24',
-  'Sanitary Brass Fittings',
-  'Ceramic Sanitary Ware',
-  'Decor & Border',
-  'Homogeneous Tiles',
-  'Bathroom Tiles',
-  'Kitchen Tiles',
-  'Stair Tiles',
-];
+export const defaultCategories: string[] = Array.from(
+  new Set([
+    'Wall Tiles',
+    'Floor Tiles',
+    'Glazed Rustic Wall',
+    'Floor Polished 16x16',
+    'Porcelain Nano Floor 24x24',
+    'Sanitary Brass Fittings',
+    'Ceramic Sanitary Ware',
+    'Decor & Border',
+    'Homogeneous Tiles',
+    'Bathroom Tiles',
+    'Kitchen Tiles',
+    'Stair Tiles',
+    ...CATALOG_CATEGORIES,
+  ])
+);
 
 export const defaultVendors: string[] = [
   'আকিজ সিরামিকস (Akij Ceramics)',
@@ -150,103 +154,7 @@ export const initialDealers: DealerDeal[] = [
   { id: 4, name: 'আল-আমিন স্যানিটারি মার্ট', phone: '01677889900', address: 'মিরপুর ১০, ঢাকা', note: 'স্যানিটারি পাইকারি' },
 ];
 
-export const initialProducts: Product[] = [
-  {
-    id: 3010001,
-    code: 'PC-51_A_STC',
-    category: 'Glazed Rustic Wall',
-    vendor: 'আকিজ সিরামিকস (Akij Ceramics)',
-    grade: 'A',
-    name: 'PC-51_A_STC-Glazed Rustic Wall',
-    isTile: true,
-    w: 8,
-    h: 12,
-    scm: 1.55,
-    sftPack: 16.6667,
-    qtyPack: 25,
-    rate: 45,
-    price: 52,
-    stockBox: 120,
-    stockPiece: 0,
-    stockSft: 2000,
-  },
-  {
-    id: 3010002,
-    code: 'FL-204_MARBLE',
-    category: 'Floor Polished 16x16',
-    vendor: 'মীর সিরামিকস (Mir Ceramics)',
-    grade: 'A',
-    name: 'FL-204_MARBLE-Floor Polished 16x16',
-    isTile: true,
-    w: 16,
-    h: 16,
-    scm: 1.78,
-    sftPack: 17.78,
-    qtyPack: 10,
-    rate: 68,
-    price: 78,
-    stockBox: 85,
-    stockPiece: 0,
-    stockSft: 1511.3,
-  },
-  {
-    id: 3010003,
-    code: 'FL-6060_PORC',
-    category: 'Porcelain Nano Floor 24x24',
-    vendor: 'আকিজ সিরামিকস (Akij Ceramics)',
-    grade: 'B',
-    name: 'FL-6060_PORC-Porcelain Nano Floor 24x24',
-    isTile: true,
-    w: 24,
-    h: 24,
-    scm: 1.44,
-    sftPack: 15.5,
-    qtyPack: 4,
-    rate: 110,
-    price: 135,
-    stockBox: 60,
-    stockPiece: 0,
-    stockSft: 930,
-  },
-  {
-    id: 3010004,
-    code: 'SAN-BASIN_MIXER',
-    category: 'Sanitary Brass Fittings',
-    vendor: 'ডিবিএল সিরামিকস (DBL Ceramics)',
-    grade: 'A',
-    name: 'SAN-BASIN_MIXER-Sanitary Brass Fittings',
-    isTile: false,
-    w: 0,
-    h: 0,
-    scm: 0,
-    sftPack: 0,
-    qtyPack: 1,
-    rate: 1200,
-    price: 1650,
-    stockBox: 0,
-    stockPiece: 45,
-    stockSft: 0,
-  },
-  {
-    id: 3010005,
-    code: 'SAN-COMMODE_SET',
-    category: 'Ceramic Sanitary Ware',
-    vendor: 'আরএকে সিরামিকস (RAK Ceramics)',
-    grade: 'A',
-    name: 'SAN-COMMODE_SET-Ceramic Sanitary Ware',
-    isTile: false,
-    w: 0,
-    h: 0,
-    scm: 0,
-    sftPack: 0,
-    qtyPack: 1,
-    rate: 4500,
-    price: 5800,
-    stockBox: 0,
-    stockPiece: 20,
-    stockSft: 0,
-  },
-];
+export const initialProducts: Product[] = CATALOG_PRODUCTS;
 
 export const initialCustomers: Customer[] = [
   {
@@ -1429,6 +1337,117 @@ export class StorageService {
     if (wipeAll || targets.includes('products')) this.saveProducts([]);
     if (wipeAll || targets.includes('dealers')) this.saveDealers([]);
     if (wipeAll || targets.includes('smsLogs')) this.saveSmsLogs([]);
+  }
+
+  private static isDateInRange(dateStr: string | undefined, fromDate: string, toDate: string): boolean {
+    const d = (dateStr || '').slice(0, 10);
+    if (!d) return false;
+    return (!fromDate || d >= fromDate) && (!toDate || d <= toDate);
+  }
+
+  static clearInvoicesByDateRange(fromDate: string, toDate: string): {
+    removedInvoiceNos: number[];
+    removedChallanIds: number[];
+  } {
+    const allInvoices = this.getInvoices();
+    const removedInvoiceNos = allInvoices
+      .filter((inv) => this.isDateInRange(inv.date, fromDate, toDate))
+      .map((inv) => inv.no);
+    if (removedInvoiceNos.length === 0) {
+      return { removedInvoiceNos: [], removedChallanIds: [] };
+    }
+    const removedNoSet = new Set(removedInvoiceNos);
+    this.saveInvoices(allInvoices.filter((inv) => !removedNoSet.has(inv.no)));
+
+    const allChallans = this.getDeliveryChallans();
+    const removedChallanIds = allChallans
+      .filter((ch) => removedNoSet.has(ch.invoiceNo))
+      .map((ch) => ch.id);
+    if (removedChallanIds.length > 0) {
+      const chSet = new Set(removedChallanIds);
+      this.saveDeliveryChallans(allChallans.filter((ch) => !chSet.has(ch.id)));
+    }
+    return { removedInvoiceNos, removedChallanIds };
+  }
+
+  static clearPaymentsByDateRange(fromDate: string, toDate: string): number[] {
+    const all = this.getPayments();
+    const removedIds = all
+      .filter((p) => this.isDateInRange(p.date, fromDate, toDate))
+      .map((p) => p.id);
+    if (removedIds.length > 0) {
+      const idSet = new Set(removedIds);
+      this.savePayments(all.filter((p) => !idSet.has(p.id)));
+    }
+    return removedIds;
+  }
+
+  static clearTxnsByDateRange(fromDate: string, toDate: string): number[] {
+    const all = this.getTxns();
+    const removedIds = all
+      .filter((t) => this.isDateInRange(t.date, fromDate, toDate))
+      .map((t) => t.id);
+    if (removedIds.length > 0) {
+      const idSet = new Set(removedIds);
+      this.saveTxns(all.filter((t) => !idSet.has(t.id)));
+    }
+    return removedIds;
+  }
+
+  static clearStockInRecordsByDateRange(fromDate: string, toDate: string): number[] {
+    const all = this.getStockInRecords();
+    const removedIds = all
+      .filter((r) => this.isDateInRange(r.date, fromDate, toDate))
+      .map((r) => r.id);
+    if (removedIds.length > 0) {
+      const idSet = new Set(removedIds);
+      this.saveStockInRecords(all.filter((r) => !idSet.has(r.id)));
+    }
+    return removedIds;
+  }
+
+  static clearDeliveryChallansByDateRange(fromDate: string, toDate: string): number[] {
+    const all = this.getDeliveryChallans();
+    const removedIds = all
+      .filter((ch) => this.isDateInRange(ch.date, fromDate, toDate))
+      .map((ch) => ch.id);
+    if (removedIds.length > 0) {
+      const idSet = new Set(removedIds);
+      this.saveDeliveryChallans(all.filter((ch) => !idSet.has(ch.id)));
+    }
+    return removedIds;
+  }
+
+  static clearSmsLogsByDateRange(fromDate: string, toDate: string): number[] {
+    const all = this.getSmsLogs();
+    const removedIds = all
+      .filter((l) => this.isDateInRange(l.date, fromDate, toDate))
+      .map((l) => l.id);
+    if (removedIds.length > 0) {
+      const idSet = new Set(removedIds);
+      this.saveSmsLogs(all.filter((l) => !idSet.has(l.id)));
+    }
+    return removedIds;
+  }
+
+  static resetAllProductStockToZero(): Product[] {
+    const updated = this.getProducts().map((p) => ({
+      ...p,
+      stockBox: 0,
+      stockPiece: 0,
+      stockSft: 0,
+    }));
+    this.saveProducts(updated);
+    return updated;
+  }
+
+  static resetAllCustomerOpenDueToZero(): Customer[] {
+    const updated = this.getCustomers().map((c) => ({
+      ...c,
+      openDue: 0,
+    }));
+    this.saveCustomers(updated);
+    return updated;
   }
 
   static resetToDefaults() {
