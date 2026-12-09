@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   AlertTriangle,
   MessageSquare,
+  Package,
 } from 'lucide-react';
 import { ProductSearchSelect } from './ProductSearchSelect';
 
@@ -213,6 +214,43 @@ export const OrderView: React.FC<OrderViewProps> = ({
   const [invoiceToChangeDeal, setInvoiceToChangeDeal] = useState<Invoice | null>(null);
   const [newDealInput, setNewDealInput] = useState('');
 
+  // Full Product Picker Modal State
+  const [isProductPickerOpen, setIsProductPickerOpen] = useState(false);
+  const [prodPickerSearch, setProdPickerSearch] = useState('');
+  const [prodPickerCategory, setProdPickerCategory] = useState('all');
+
+  const productPickerCategories = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => {
+      if (p.category && p.category.trim()) set.add(p.category.trim());
+    });
+    return Array.from(set).sort();
+  }, [products]);
+
+  const filteredPickerProducts = useMemo(() => {
+    const q = prodPickerSearch.trim().toLowerCase();
+    const qNorm = q.replace(/[\s\-_*]+/g, '');
+    return products.filter((p) => {
+      if (prodPickerCategory !== 'all' && (p.category || '').trim() !== prodPickerCategory) {
+        return false;
+      }
+      if (!q) return true;
+      const code = (p.code || '').toLowerCase();
+      const name = (p.name || '').toLowerCase();
+      const cat = (p.category || '').toLowerCase();
+      const vendor = (p.vendor || '').toLowerCase();
+      const sizeStr = p.w && p.h ? `${p.w}x${p.h}` : '';
+      return (
+        code.includes(q) ||
+        name.includes(q) ||
+        cat.includes(q) ||
+        vendor.includes(q) ||
+        String(p.id).includes(q) ||
+        (qNorm && (code.replace(/[\s\-_*]+/g, '').includes(qNorm) || name.replace(/[\s\-_*]+/g, '').includes(qNorm) || sizeStr.includes(qNorm)))
+      );
+    });
+  }, [products, prodPickerSearch, prodPickerCategory]);
+
   // Refresh dealers list whenever storage changes
   const refreshDealers = () => {
     setDealersList(StorageService.getDealers());
@@ -312,18 +350,21 @@ export const OrderView: React.FC<OrderViewProps> = ({
     }
 
     setSelectedProductId(pId);
-    setItemRate(String(prod.price || prod.rate));
-    setItemBox('1');
-    setItemPiece('0');
+    const defaultRate = prod.price || prod.rate || 0;
+    setItemRate(String(defaultRate));
 
     if (prod.isTile) {
-      const sft = Math.round(prod.sftPack * 100) / 100;
+      setItemBox('1');
+      setItemPiece('0');
+      const sft = Math.round((prod.sftPack || 0) * 100) / 100;
       setItemSft(sft.toFixed(2));
-      const tot = Math.round(sft * (prod.price || prod.rate) * 100) / 100;
+      const tot = Math.round(sft * defaultRate * 100) / 100;
       setItemTotal(tot.toFixed(2));
     } else {
+      setItemBox('0');
+      setItemPiece('1');
       setItemSft('0.00');
-      const tot = Math.round(1 * (prod.price || prod.rate) * 100) / 100;
+      const tot = Math.round(1 * defaultRate * 100) / 100;
       setItemTotal(tot.toFixed(2));
     }
   };
@@ -368,7 +409,8 @@ export const OrderView: React.FC<OrderViewProps> = ({
       total = Math.round(sft * rate * 100) / 100;
       setItemSft(sft.toFixed(2));
     } else {
-      total = Math.round(piece * rate * 100) / 100;
+      const qty = piece > 0 ? piece : box;
+      total = Math.round(qty * rate * 100) / 100;
       setItemSft('0.00');
     }
     setItemTotal(total.toFixed(2));
@@ -382,8 +424,11 @@ export const OrderView: React.FC<OrderViewProps> = ({
     const rateVal = parseNum(rateStr);
     const sftVal = parseNum(itemSft);
     const pieceVal = parseNum(itemPiece);
+    const boxVal = parseNum(itemBox);
 
-    const total = prod.isTile ? Math.round(sftVal * rateVal * 100) / 100 : Math.round(pieceVal * rateVal * 100) / 100;
+    const total = prod.isTile
+      ? Math.round(sftVal * rateVal * 100) / 100
+      : Math.round((pieceVal > 0 ? pieceVal : boxVal) * rateVal * 100) / 100;
     setItemTotal(total.toFixed(2));
   };
 
@@ -1223,18 +1268,30 @@ export const OrderView: React.FC<OrderViewProps> = ({
           <div className="bg-slate-50 border border-slate-300 rounded-lg p-2.5">
             <div className="grid grid-cols-12 gap-1.5 items-end">
               <div className="col-span-12 sm:col-span-4">
-                <label className="block text-slate-700 font-semibold mb-0.5 flex items-center justify-between">
+                <label className="block text-slate-700 font-semibold mb-0.5 flex items-center justify-between gap-1">
                   <span>পণ্য নির্বাচন (Product) :</span>
-                  <span className="text-[10px] text-slate-500 font-normal">কিবোর্ডে টাইপ করে সাজেশান পান</span>
+                  <span className="text-[10px] text-emerald-700 font-bold">মোট {products.length} টি</span>
                 </label>
-                <ProductSearchSelect
-                  products={products}
-                  selectedProductId={selectedProductId}
-                  onSelectProduct={(p) => handleProductSelect(p ? String(p.id) : '')}
-                  addedProductIds={addedProductIds}
-                  addedProductCodes={addedProductCodes}
-                  placeholder="পণ্য কোড বা নাম লিখুন (কিবোর্ড দিয়ে খুঁজুন)..."
-                />
+                <div className="flex items-center gap-1">
+                  <div className="flex-1 min-w-0">
+                    <ProductSearchSelect
+                      products={products}
+                      selectedProductId={selectedProductId}
+                      onSelectProduct={(p) => handleProductSelect(p ? String(p.id) : '')}
+                      addedProductIds={addedProductIds}
+                      addedProductCodes={addedProductCodes}
+                      placeholder="পণ্য কোড বা নাম লিখুন (কিবোর্ড দিয়ে খুঁজুন)..."
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsProductPickerOpen(true)}
+                    title={`সকল ${products.length} টি পণ্যের পূর্ণ তালিকা থেকে বাছুন`}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded font-bold cursor-pointer transition shrink-0 text-xs"
+                  >
+                    ...
+                  </button>
+                </div>
               </div>
 
               <div className="col-span-6 sm:col-span-2">
@@ -1810,6 +1867,132 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   পরিবর্তন নিশ্চিত করুন
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ================= FULL PRODUCT PICKER MODAL ================= */}
+      {isProductPickerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[88vh] flex flex-col border border-slate-300 overflow-hidden text-xs">
+            <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Package className="w-4 h-4 text-emerald-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-slate-100">
+                    সকল পণ্যের তালিকা থেকে বাছুন (Product Picker) — {products.length} টি পণ্য
+                  </h3>
+                  <p className="text-[10px] text-slate-400">
+                    কোড, নাম বা ক্যাটাগরি দিয়ে ফিল্টার করে যেকোনো পণ্যে ক্লিক করুন
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsProductPickerOpen(false)}
+                className="p-1 text-slate-400 hover:text-white rounded hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={prodPickerSearch}
+                  onChange={(e) => setProdPickerSearch(e.target.value)}
+                  placeholder="কোড, নাম, সাইজ বা আইডি লিখুন..."
+                  className="w-full bg-white border border-slate-300 rounded pl-8 pr-2 py-1.5 text-slate-900"
+                />
+              </div>
+              <select
+                value={prodPickerCategory}
+                onChange={(e) => setProdPickerCategory(e.target.value)}
+                className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-800 font-semibold"
+              >
+                <option value="all">সব ক্যাটাগরি ({products.length})</option>
+                {productPickerCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+              <span className="font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded">
+                পাওয়া গেছে: {filteredPickerProducts.length} টি
+              </span>
+            </div>
+
+            <div className="flex-1 overflow-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead className="bg-slate-200 text-slate-800 font-bold border-b border-slate-300 sticky top-0">
+                  <tr>
+                    <th className="p-2 text-center w-20">PID</th>
+                    <th className="p-2">কোড</th>
+                    <th className="p-2">পণ্যের নাম</th>
+                    <th className="p-2">ক্যাটাগরি</th>
+                    <th className="p-2 text-center">সাইজ</th>
+                    <th className="p-2 text-right">দর (৳)</th>
+                    <th className="p-2 text-right">স্টক</th>
+                    <th className="p-2 text-center w-20">বাছুন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredPickerProducts.map((p) => {
+                    const isAlreadyAdded = isProductAlreadyAdded(p);
+                    return (
+                      <tr
+                        key={p.id}
+                        onClick={() => {
+                          handleProductSelect(String(p.id));
+                          setIsProductPickerOpen(false);
+                        }}
+                        className={`cursor-pointer transition ${
+                          isAlreadyAdded ? 'bg-amber-50/70 text-slate-500' : 'hover:bg-emerald-50'
+                        }`}
+                      >
+                        <td className="p-2 text-center font-mono text-[11px] text-slate-600">{p.id}</td>
+                        <td className="p-2 font-mono font-bold text-emerald-900">{p.code}</td>
+                        <td className="p-2 font-semibold text-slate-900">
+                          {p.name}
+                          {isAlreadyAdded && (
+                            <span className="ml-1.5 px-1.5 py-0.2 bg-rose-100 text-rose-700 rounded text-[10px] font-bold">
+                              যোগ করা আছে
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-2 text-slate-600">{p.category || '—'}</td>
+                        <td className="p-2 text-center font-mono text-slate-600">
+                          {p.isTile && p.w && p.h ? `${p.w}x${p.h}"` : 'Non-Tile'}
+                        </td>
+                        <td className="p-2 text-right font-mono font-bold text-slate-800">
+                          ৳ {formatMoney(p.price || p.rate || 0)}
+                        </td>
+                        <td className="p-2 text-right font-mono text-cyan-800 font-semibold">
+                          {p.stockBox || 0}B / {p.stockPiece || 0}P
+                        </td>
+                        <td className="p-2 text-center">
+                          <button
+                            type="button"
+                            className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer"
+                          >
+                            নির্বাচন
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredPickerProducts.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="p-6 text-center text-slate-400">
+                        কোনো পণ্য পাওয়া যায়নি
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

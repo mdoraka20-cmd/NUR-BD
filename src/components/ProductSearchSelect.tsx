@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Product } from '../types';
 import { formatMoney } from '../utils/numberWords';
-import { Search, X, Check, Package, Layers } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
 interface ProductSearchSelectProps {
   products: Product[];
@@ -14,6 +14,8 @@ interface ProductSearchSelectProps {
   addedProductCodes?: string[];
 }
 
+const normalizeSearchToken = (s: string) => s.toLowerCase().replace(/[\s\-_*]+/g, '');
+
 export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
   products,
   selectedProductId,
@@ -25,8 +27,10 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
   addedProductCodes = [],
 }) => {
   const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [visibleLimit, setVisibleLimit] = useState(1000);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -35,29 +39,94 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
   // Find currently selected product
   const selectedProd = products.find((p) => String(p.id) === String(selectedProductId)) || null;
 
-  // Filter products based on query
+  const categories = React.useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => {
+      if (p.category && p.category.trim()) {
+        set.add(p.category.trim());
+      }
+    });
+    return Array.from(set).sort();
+  }, [products]);
+
+  // Filter & rank ALL matching products (no hard 40/50 cap hiding catalog or newly added products)
   const filteredProducts = React.useMemo(() => {
+    const base =
+      selectedCategory === 'all'
+        ? products
+        : products.filter((p) => (p.category || '').trim() === selectedCategory);
+
     const q = query.toLowerCase().trim();
     if (!q) {
-      return products.slice(0, 40); // show top 40 initially
+      // Show newly added custom products (id > 3010770, newest first) at top, followed by full catalog
+      return [...base].sort((a, b) => {
+        const aCustom = a.id > 3010770 ? 1 : 0;
+        const bCustom = b.id > 3010770 ? 1 : 0;
+        if (aCustom !== bCustom) return bCustom - aCustom;
+        if (aCustom && bCustom) return b.id - a.id;
+        return a.id - b.id;
+      });
     }
-    return products
-      .filter((p) => {
-        const matchCode = p.code?.toLowerCase().includes(q);
-        const matchName = p.name?.toLowerCase().includes(q);
-        const matchCat = p.category?.toLowerCase().includes(q);
-        const matchVendor = p.vendor?.toLowerCase().includes(q);
-        const matchSize = p.w && p.h ? `${p.w}x${p.h}`.toLowerCase().includes(q) : false;
-        const matchId = String(p.id).includes(q);
-        return matchCode || matchName || matchCat || matchVendor || matchSize || matchId;
-      })
-      .slice(0, 50);
-  }, [products, query]);
 
-  // Keep highlighted index in bounds
+    const qNorm = normalizeSearchToken(q);
+
+    const scored: Array<{ prod: Product; score: number }> = [];
+    for (const p of base) {
+      const code = (p.code || '').toLowerCase();
+      const name = (p.name || '').toLowerCase();
+      const cat = (p.category || '').toLowerCase();
+      const vendor = (p.vendor || '').toLowerCase();
+      const idStr = String(p.id);
+      const sizeTokens = p.w && p.h ? [`${p.w}x${p.h}`, `${p.w}*${p.h}`, `${p.w} x ${p.h}`] : [];
+
+      const codeNorm = normalizeSearchToken(code);
+      const nameNorm = normalizeSearchToken(name);
+
+      let score = 0;
+      if (code === q || idStr === q || (qNorm && codeNorm === qNorm)) {
+        score = 100;
+      } else if (code.startsWith(q) || (qNorm && codeNorm.startsWith(qNorm))) {
+        score = 80;
+      } else if (name.startsWith(q) || (qNorm && nameNorm.startsWith(qNorm))) {
+        score = 65;
+      } else if (
+        code.includes(q) ||
+        name.includes(q) ||
+        (qNorm && (codeNorm.includes(qNorm) || nameNorm.includes(qNorm)))
+      ) {
+        score = 45;
+      } else if (
+        cat.includes(q) ||
+        vendor.includes(q) ||
+        idStr.includes(q) ||
+        sizeTokens.some((sz) => sz.includes(q) || (qNorm && normalizeSearchToken(sz).includes(qNorm)))
+      ) {
+        score = 25;
+      }
+
+      if (score > 0) {
+        scored.push({ prod: p, score });
+      }
+    }
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.prod.id - b.prod.id;
+    });
+
+    return scored.map((s) => s.prod);
+  }, [products, query, selectedCategory]);
+
+  const visibleProducts = React.useMemo(
+    () => filteredProducts.slice(0, visibleLimit),
+    [filteredProducts, visibleLimit]
+  );
+
+  // Reset highlighted index & visible window when filter changes
   useEffect(() => {
     setHighlightedIndex(0);
-  }, [query]);
+    setVisibleLimit(1000);
+  }, [query, selectedCategory]);
 
   // Close when clicking outside
   useEffect(() => {
@@ -77,6 +146,14 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
       activeEl.scrollIntoView({ block: 'nearest' });
     }
   }, [highlightedIndex, isOpen]);
+
+  const handleListScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    if (visibleLimit < filteredProducts.length && el.scrollTop + el.clientHeight >= el.scrollHeight - 80) {
+      setVisibleLimit((prev) => Math.min(filteredProducts.length, prev + 120));
+    }
+  };
 
   const handleSelect = (prod: Product) => {
     onSelectProduct(prod);
@@ -106,10 +183,22 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
     if (isOpen) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setHighlightedIndex((prev) => (prev < filteredProducts.length - 1 ? prev + 1 : 0));
+        setHighlightedIndex((prev) => {
+          const next = prev < filteredProducts.length - 1 ? prev + 1 : 0;
+          if (next >= visibleLimit) {
+            setVisibleLimit(Math.min(filteredProducts.length, next + 120));
+          }
+          return next;
+        });
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : filteredProducts.length - 1));
+        setHighlightedIndex((prev) => {
+          const next = prev > 0 ? prev - 1 : Math.max(0, filteredProducts.length - 1);
+          if (next >= visibleLimit) {
+            setVisibleLimit(filteredProducts.length);
+          }
+          return next;
+        });
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (filteredProducts[highlightedIndex]) {
@@ -213,14 +302,49 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
 
       {/* Dropdown Suggestions List */}
       {isOpen && !disabled && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-slate-300 rounded-lg shadow-xl overflow-hidden max-h-72 flex flex-col text-xs animate-in fade-in duration-100">
-          <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-            <span>কিবোর্ড দিয়ে পণ্য খুঁজুন (↑ ↓ তীর বোতাম ও Enter দিয়ে বাছুন)</span>
-            <span className="font-mono text-emerald-800 font-bold">{filteredProducts.length} টি পণ্য</span>
+        <div className="absolute left-0 top-full mt-1 z-50 w-[min(92vw,540px)] min-w-full bg-white border border-slate-300 rounded-lg shadow-xl overflow-hidden max-h-80 flex flex-col text-xs animate-in fade-in duration-100">
+          <div className="bg-slate-100 px-2.5 py-1.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-semibold text-slate-600">
+            <div className="flex items-center gap-1.5">
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] text-slate-800 font-semibold max-w-[170px]"
+              >
+                <option value="all">সব ক্যাটাগরি ({products.length})</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+              <span className="hidden sm:inline text-[10px] text-slate-500">↑ ↓ ও Enter দিয়ে বাছুন</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-emerald-800 font-bold">
+                {visibleProducts.length}/{filteredProducts.length} টি পণ্য
+              </span>
+              {visibleLimit < filteredProducts.length && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setVisibleLimit(filteredProducts.length);
+                  }}
+                  className="px-1.5 py-0.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded text-[10px] font-bold cursor-pointer"
+                >
+                  সব দেখুন
+                </button>
+              )}
+            </div>
           </div>
 
-          <ul ref={listRef} className="overflow-y-auto divide-y divide-slate-100 flex-1">
-            {filteredProducts.map((p, idx) => {
+          <ul
+            ref={listRef}
+            onScroll={handleListScroll}
+            className="overflow-y-auto divide-y divide-slate-100 flex-1"
+          >
+            {visibleProducts.map((p, idx) => {
               const isSelected = String(p.id) === String(selectedProductId);
               const isHighlighted = idx === highlightedIndex;
               const isAlreadyAdded =
@@ -301,6 +425,21 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                 </li>
               );
             })}
+
+            {visibleLimit < filteredProducts.length && (
+              <li className="p-2 text-center bg-slate-50">
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setVisibleLimit((prev) => Math.min(filteredProducts.length, prev + 150));
+                  }}
+                  className="px-3 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold rounded text-[11px] cursor-pointer"
+                >
+                  আরও {filteredProducts.length - visibleLimit} টি পণ্য দেখুন...
+                </button>
+              </li>
+            )}
 
             {filteredProducts.length === 0 && (
               <li className="p-4 text-center text-slate-400">
