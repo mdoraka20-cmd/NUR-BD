@@ -4,6 +4,7 @@ import { formatMoney, formatQty, formatDateBangla, getTodayLocalDateStr, parseLo
 import { StorageService } from '../services/storage';
 import { BarChart3, Printer, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { printHtmlContent } from '../utils/printHelper';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface SalesReportViewProps {
   invoices: Invoice[];
@@ -91,16 +92,17 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
   shop,
   onOpenPrintModal,
 }) => {
+  const { tr } = useLanguage();
   const reportOptions = [
-    { id: 0, title: '1. Daily sales report (Daily Transaction)', desc: 'দৈনিক বিক্রয়, জমা, খরচ ও নগদ হিসাব' },
-    { id: 1, title: '2. Date wise sales', desc: 'তারিখ অনুযায়ী মোট বিক্রয়, জমা ও বাকি' },
-    { id: 2, title: '3. Customer Transaction Detail (ক্রেতা লেনদেন বিবরণী)', desc: 'চালান ও জমা রশিদের ডেবিট-ক্রেডিট খতিয়ান ও বকেয়া হিসাব' },
-    { id: 3, title: '4. Date and product wise sales', desc: 'তারিখ ও পণ্যভিত্তিক বিক্রয়ের বিবরণ' },
-    { id: 4, title: '5. Account type wise sales', desc: 'নগদ (Full Paid) বনাম বাকি (Credit)' },
-    { id: 5, title: '6. Dealer wise Report', desc: 'ডিলার / রেফারেন্স অনুযায়ী বিক্রয়' },
-    { id: 6, title: '7. Product wise sales', desc: 'পণ্য অনুযায়ী মোট বিক্রয় পরিমাণ ও মূল্য' },
-    { id: 7, title: '8. Stock Report (স্টক রিপোর্ট)', desc: 'সাপ্লায়ার অনুযায়ী ProductID, Size, Grade, Type, Sft ও সমাপনী কার্টন|পিস' },
-    { id: 8, title: '9. Dealer Wise Due list', desc: 'ডিলার ভিত্তিক কাস্টমারের বকেয়া ও সর্বশেষ জমার তারিখ' },
+    { id: 0, title: tr('১. দৈনিক বিক্রয় ও লেনদেন রিপোর্ট', '1. Daily Sales & Transaction Report'), desc: tr('দৈনিক বিক্রয়, জমা, খরচ ও নগদ হিসাব', 'Daily sales, collections, expenses & cash summary') },
+    { id: 1, title: tr('২. তারিখভিত্তিক বিক্রয় (Date Wise)', '2. Date Wise Sales'), desc: tr('তারিখ অনুযায়ী মোট বিক্রয়, জমা ও বাকি', 'Total sales, paid & due by date') },
+    { id: 2, title: tr('৩. ক্রেতা লেনদেন বিবরণী (Customer Ledger)', '3. Customer Transaction Detail'), desc: tr('চালান ও জমা রশিদের ডেবিট-ক্রেডিট খতিয়ান ও বকেয়া হিসাব', 'Debit-credit ledger of invoices & receipts with due') },
+    { id: 3, title: tr('৪. তারিখ ও পণ্যভিত্তিক বিক্রয়', '4. Date and Product Wise Sales'), desc: tr('তারিখ ও পণ্যভিত্তিক বিক্রয়ের বিবরণ', 'Sales details by date & product') },
+    { id: 4, title: tr('৫. হিসাবের ধরনভিত্তিক বিক্রয়', '5. Account Type Wise Sales'), desc: tr('নগদ (Full Paid) বনাম বাকি (Credit)', 'Cash (Full Paid) vs Credit (Due)') },
+    { id: 5, title: tr('৬. ডিলার / রেফারেন্স রিপোর্ট', '6. Dealer Wise Report'), desc: tr('ডিলার / রেফারেন্স অনুযায়ী বিক্রয়', 'Sales grouped by dealer / reference') },
+    { id: 6, title: tr('৭. পণ্যভিত্তিক বিক্রয় (Product Wise)', '7. Product Wise Sales'), desc: tr('পণ্য অনুযায়ী মোট বিক্রয় পরিমাণ ও মূল্য', 'Total sold quantity & amount per product') },
+    { id: 7, title: tr('৮. স্টক রিপোর্ট (Stock Report)', '8. Stock Report'), desc: tr('সাপ্লায়ার অনুযায়ী ProductID, Size, Grade, Type, Sft ও সমাপনী কার্টন|পিস', 'ProductID, Size, Grade, Type, SFT & Closing Carton|Pcs by supplier') },
+    { id: 8, title: tr('৯. ডিলার ভিত্তিক বকেয়া তালিকা', '9. Dealer Wise Due List'), desc: tr('ডিলার ভিত্তিক কাস্টমারের বকেয়া ও সর্বশেষ জমার তারিখ', 'Dealer-wise customer dues & last payment date') },
   ];
 
   const [selectedReportId, setSelectedReportId] = useState<number>(0);
@@ -141,7 +143,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
     if (!reportData) return;
     if (reportPaperRef.current) {
       printHtmlContent(reportPaperRef.current.innerHTML, reportData.title);
-      setStatusNotice('প্রিন্ট ডায়ালগ চালু করা হয়েছে।');
+      setStatusNotice(tr('প্রিন্ট ডায়ালগ চালু করা হয়েছে।', 'Print dialog opened.'));
     } else {
       onOpenPrintModal(reportData);
     }
@@ -183,7 +185,11 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
   const generateReportData = (): ReportData | null => {
     const invs = getInvoicesInRange();
     const pays = getPaymentsInRange();
-    const periodText = `${formatDateBangla(dateFrom)} হতে ${formatDateBangla(dateTo)} পর্যন্ত`;
+    const fmtDate = (d?: string) => (d ? tr(formatDateBangla(d), formatDDMMYYYY(d)) : '—');
+    const periodText = tr(
+      `${formatDateBangla(dateFrom)} হতে ${formatDateBangla(dateTo)} পর্যন্ত`,
+      `From ${formatDDMMYYYY(dateFrom)} to ${formatDDMMYYYY(dateTo)}`
+    );
 
     switch (selectedReportId) {
       case 0: {
@@ -280,56 +286,78 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         const netCashBalance = totalCashWithIncome - expenseSum;
 
         return {
-          title: 'Daily Transaction Report (দৈনিক সার্বিক লেনদেন)',
+          title: tr('দৈনিক সার্বিক লেনদেন রিপোর্ট (Daily Transaction)', 'Daily Transaction Report'),
           period: periodText,
           blocks: [
             {
-              caption: 'টাকা জমার তালিকা (Pay Receipts)',
-              heads: ['SL', 'Receipt', 'গ্রাহকের নাম', 'মন্তব্য', 'মাধ্যম', 'জমা (৳)', 'ডিসকাউন্ট (৳)', 'বর্তমান বাকি'],
+              caption: tr('টাকা জমার তালিকা (Pay Receipts)', 'Pay Receipts'),
+              heads: [
+                'SL',
+                tr('রশিদ', 'Receipt'),
+                tr('গ্রাহকের নাম', 'Customer Name'),
+                tr('মন্তব্য', 'Remark'),
+                tr('মাধ্যম', 'Method'),
+                tr('জমা (৳)', 'Paid (৳)'),
+                tr('ডিসকাউন্ট (৳)', 'Discount (৳)'),
+                tr('বর্তমান বাকি', 'Current Due'),
+              ],
               rows: payRows,
-              total: ['', '', '', '', 'মোট =', `৳ ${formatMoney(paySum)}`, `৳ ${formatMoney(payDiscountSum)}`, ''],
+              total: ['', '', '', '', tr('মোট =', 'Total ='), `৳ ${formatMoney(paySum)}`, `৳ ${formatMoney(payDiscountSum)}`, ''],
             },
             {
-              caption: 'দৈনিক বিক্রয় চালান (Daily Invoices)',
-              heads: ['SL', 'Invoice', 'গ্রাহকের নাম', 'মন্তব্য', 'ডিল', 'নগদ জমা (৳)', 'বাকি (৳)'],
+              caption: tr('দৈনিক বিক্রয় চালান (Daily Invoices)', 'Daily Invoices'),
+              heads: [
+                'SL',
+                tr('চালান', 'Invoice'),
+                tr('গ্রাহকের নাম', 'Customer Name'),
+                tr('মন্তব্য', 'Remark'),
+                tr('ডিল', 'Deal'),
+                tr('নগদ জমা (৳)', 'Cash Paid (৳)'),
+                tr('বাকি (৳)', 'Due (৳)'),
+              ],
               rows: invRows,
-              total: ['', '', '', '', 'মোট =', `৳ ${formatMoney(invPaidSum)}`, `৳ ${formatMoney(invDueSum)}`],
+              total: ['', '', '', '', tr('মোট =', 'Total ='), `৳ ${formatMoney(invPaidSum)}`, `৳ ${formatMoney(invDueSum)}`],
             },
             {
-              caption: 'মাধ্যমে ভাগ (Received By)',
-              heads: ['মাধ্যম (Method)', 'ইনভয়েস হতে (৳)', 'জমা রশিদ হতে (৳)', 'সর্বমোট (৳)'],
+              caption: tr('মাধ্যমে ভাগ (Received By)', 'Received By Method'),
+              heads: [
+                tr('মাধ্যম (Method)', 'Method'),
+                tr('ইনভয়েস হতে (৳)', 'From Invoices (৳)'),
+                tr('জমা রশিদ হতে (৳)', 'From Receipts (৳)'),
+                tr('সর্বমোট (৳)', 'Grand Total (৳)'),
+              ],
               rows: [
                 [
-                  'নগদ (Cash)',
+                  tr('নগদ (Cash)', 'Cash'),
                   formatMoney(invCashTotal),
                   formatMoney(payCashTotal),
                   formatMoney(cashTotal),
                 ],
                 [
-                  'ব্যাংক (Bank)',
+                  tr('ব্যাংক (Bank)', 'Bank'),
                   formatMoney(invBankTotal),
                   formatMoney(payBankTotal),
                   formatMoney(bankTotal),
                 ],
                 [
-                  'বিকাশ (bKash)',
+                  tr('বিকাশ (bKash)', 'bKash'),
                   formatMoney(invBkashTotal),
                   formatMoney(payBkashTotal),
                   formatMoney(bkashTotal),
                 ],
                 ...customMethodRows,
               ],
-              total: ['সর্বমোট =', '', '', `৳ ${formatMoney(cashTotal + bankTotal + bkashTotal + customMethodsGrandTotal)}`],
+              total: [tr('সর্বমোট =', 'Total ='), '', '', `৳ ${formatMoney(cashTotal + bankTotal + bkashTotal + customMethodsGrandTotal)}`],
             },
           ],
           summary: [
-            ['Total Sales Received', `৳ ${formatMoney(invPaidSum)}`],
-            ['(+) Total Pay Receipts', `৳ ${formatMoney(paySum)}`],
-            ['Total Cash Collected', `৳ ${formatMoney(totalCashCollections)}`],
-            ['(+) Total Other Income', `৳ ${formatMoney(incomeSum)}`],
-            ['Gross Cash In Hand', `৳ ${formatMoney(totalCashWithIncome)}`],
-            ['(-) Total Other Expense', `৳ ${formatMoney(expenseSum)}`],
-            ['Net Cash Balance', `৳ ${formatMoney(netCashBalance)}`],
+            [tr('বিক্রয় হতে নগদ প্রাপ্তি', 'Total Sales Received'), `৳ ${formatMoney(invPaidSum)}`],
+            [tr('(+) জমা রশিদ হতে প্রাপ্তি', '(+) Total Pay Receipts'), `৳ ${formatMoney(paySum)}`],
+            [tr('মোট নগদ সংগ্রহ', 'Total Cash Collected'), `৳ ${formatMoney(totalCashCollections)}`],
+            [tr('(+) অন্যান্য আয়', '(+) Total Other Income'), `৳ ${formatMoney(incomeSum)}`],
+            [tr('হাতে মোট নগদ', 'Gross Cash In Hand'), `৳ ${formatMoney(totalCashWithIncome)}`],
+            [tr('(-) অন্যান্য খরচ', '(-) Total Other Expense'), `৳ ${formatMoney(expenseSum)}`],
+            [tr('নিট নগদ ব্যালেন্স', 'Net Cash Balance'), `৳ ${formatMoney(netCashBalance)}`],
           ] as Array<[string, string]>,
         };
       }
@@ -366,7 +394,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             const g = dateGroups[dt];
             rows.push([
               String(sl++),
-              formatDateBangla(dt),
+              tr(formatDateBangla(dt), formatDDMMYYYY(dt)),
               String(g.count),
               g.qty.toFixed(2),
               formatMoney(g.amount),
@@ -380,15 +408,23 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
           });
 
         return {
-          title: 'Date Wise Sales Report (তারিখভিত্তিক বিক্রয় খতিয়ান)',
+          title: tr('তারিখভিত্তিক বিক্রয় খতিয়ান (Date Wise Sales)', 'Date Wise Sales Report'),
           period: periodText,
           blocks: [
             {
-              heads: ['SL', 'বিক্রয় তারিখ', 'চালান সংখ্যা', 'মোট পরিমাণ (Sft/Pcs)', 'বিক্রয় মূল্য (৳)', 'জমা (৳)', 'বাকি (৳)'],
+              heads: [
+                'SL',
+                tr('বিক্রয় তারিখ', 'Sales Date'),
+                tr('চালান সংখ্যা', 'Invoices'),
+                tr('মোট পরিমাণ (Sft/Pcs)', 'Total Qty (Sft/Pcs)'),
+                tr('বিক্রয় মূল্য (৳)', 'Sales Amount (৳)'),
+                tr('জমা (৳)', 'Paid (৳)'),
+                tr('বাকি (৳)', 'Due (৳)'),
+              ],
               rows,
               total: [
                 '',
-                'সর্বমোট =',
+                tr('সর্বমোট =', 'Total ='),
                 String(totalCount),
                 totalQty.toFixed(2),
                 `৳ ${formatMoney(totalAmount)}`,
@@ -401,7 +437,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
       }
 
       case 2: {
-        // Customer Transaction Detail (ক্রেতা লেনদেন বিবরণী) - Matching transaction.jpg
+        // Customer Transaction Detail
         const targetCust = customers.find((c) => c.id === selectedCustomerId) || customers[0];
         if (!targetCust) return null;
 
@@ -426,7 +462,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             payDate: formatDateDDMMYY(dateFrom || '2026-01-01'),
             rawDate: dateFrom || '2026-01-01',
             paymentType: '',
-            particulars: 'Opening Balance (পূর্বের বকেয়া)',
+            particulars: tr('পূর্বের বকেয়া (Opening Balance)', 'Opening Balance'),
             debit: targetCust.openDue,
             credit: 0,
           });
@@ -453,10 +489,10 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
           // If immediate payment made on invoice (cash, bank, bkash)
           const invPaid = (v.cash || 0) + (v.bank || 0) + (v.bkash || 0);
           if (invPaid > 0) {
-            let pType = 'Cash';
-            if (v.bank && v.bank > 0) pType = 'Bank Deposit';
-            else if (v.bkash && v.bkash > 0) pType = 'bKash Deposit';
-            else if (v.cash && v.cash > 0) pType = 'Cash Deposit';
+            let pType = tr('নগদ', 'Cash');
+            if (v.bank && v.bank > 0) pType = tr('ব্যাংক জমা', 'Bank Deposit');
+            else if (v.bkash && v.bkash > 0) pType = tr('বিকাশ জমা', 'bKash Deposit');
+            else if (v.cash && v.cash > 0) pType = tr('নগদ জমা', 'Cash Deposit');
 
             txList.push({
               sl: 0,
@@ -464,7 +500,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
               payDate: formatDateDDMMYY(v.date),
               rawDate: v.date || '',
               paymentType: pType,
-              particulars: `(${v.no}) Cash in Hand`,
+              particulars: tr(`(${v.no}) নগদ গ্রহণ`, `(${v.no}) Cash in Hand`),
               debit: 0,
               credit: invPaid,
             });
@@ -487,13 +523,17 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
               rawDate: p.date || '',
               paymentType:
                 p.method === 'Bank'
-                  ? 'Bank Deposit'
+                  ? tr('ব্যাংক জমা', 'Bank Deposit')
                   : p.method === 'Bkash'
-                  ? 'bKash Deposit'
+                  ? tr('বিকাশ জমা', 'bKash Deposit')
                   : !p.method || p.method === 'Cash'
-                  ? 'Cash Deposit'
-                  : `${p.method} Deposit`,
-              particulars: p.remark ? p.remark : invMatch ? `(${invMatch}) Cash in Hand` : 'Cash in Hand',
+                  ? tr('নগদ জমা', 'Cash Deposit')
+                  : tr(`${p.method} জমা`, `${p.method} Deposit`),
+              particulars: p.remark
+                ? p.remark
+                : invMatch
+                ? tr(`(${invMatch}) নগদ গ্রহণ`, `(${invMatch}) Cash in Hand`)
+                : tr('নগদ গ্রহণ', 'Cash in Hand'),
               debit: 0,
               credit: p.amount || 0,
             });
@@ -505,8 +545,10 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
               invoiceNo: invMatch,
               payDate: formatDateDDMMYY(p.date),
               rawDate: p.date || '',
-              paymentType: 'Discount',
-              particulars: p.remark ? `Discount: ${p.remark}` : 'Pay Receipt Discount (ছাড়)',
+              paymentType: tr('ছাড় / ডিসকাউন্ট', 'Discount'),
+              particulars: p.remark
+                ? `${tr('ছাড়', 'Discount')}: ${p.remark}`
+                : tr('রশিদ ডিসকাউন্ট (ছাড়)', 'Pay Receipt Discount'),
               debit: 0,
               credit: p.discount || 0,
             });
@@ -535,13 +577,21 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         const totalDue = totalDebit - totalCredit;
 
         return {
-          title: 'ক্রেতা (Customer) Transaction Detail',
-          period: dateFrom && dateTo ? `${formatDateBangla(dateFrom)} হতে ${formatDateBangla(dateTo)}` : '',
+          title: tr('ক্রেতার লেনদেন বিবরণী (Transaction Detail)', 'Customer Transaction Detail'),
+          period: dateFrom && dateTo ? `${fmtDate(dateFrom)} ${tr('হতে', 'to')} ${fmtDate(dateTo)}` : '',
           reportType: 'customer_transaction',
           customerHeader: `${targetCust.id} -${targetCust.name}. (${targetCust.address || '—'}),`,
           blocks: [
             {
-              heads: ['SL', 'Invoice No', 'Pay Date', 'Payment Type', 'Particulars', 'Debit', 'Credit'],
+              heads: [
+                'SL',
+                tr('ইনভয়েস নং', 'Invoice No'),
+                tr('তারিখ', 'Pay Date'),
+                tr('জমার ধরন', 'Payment Type'),
+                tr('বিবরণ', 'Particulars'),
+                tr('ডেবিট (৳)', 'Debit'),
+                tr('ক্রেডিট (৳)', 'Credit'),
+              ],
               rows,
             },
           ],
@@ -568,7 +618,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             rows.push([
               String(sl++),
               String(v.no),
-              formatDateBangla(v.date),
+              fmtDate(v.date),
               `${v.custName} ${!selectedProductId ? `| ${it.name}` : ''}`,
               q.toFixed(2),
               formatMoney(it.unit),
@@ -580,14 +630,26 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         });
 
         return {
-          title: 'Date and Product Wise Sales (তারিখ ও পণ্যভিত্তিক বিক্রয়)',
+          title: tr('তারিখ ও পণ্যভিত্তিক বিক্রয় রিপোর্ট', 'Date and Product Wise Sales Report'),
           period: periodText,
-          info: [`নির্বাচিত পণ্য: ${prod ? prod.name : 'সকল পণ্য (All Products)'}`],
+          info: [
+            `${tr('নির্বাচিত পণ্য', 'Selected Product')}: ${
+              prod ? prod.name : tr('সকল পণ্য', 'All Products')
+            }`,
+          ],
           blocks: [
             {
-              heads: ['SL', 'Invoice', 'তারিখ', 'গ্রাহক ও পণ্য', 'পরিমাণ (Sft/Pcs)', 'দর (Rate ৳)', 'মোট টাকা (৳)'],
+              heads: [
+                'SL',
+                tr('ইনভয়েস', 'Invoice'),
+                tr('তারিখ', 'Date'),
+                tr('গ্রাহক ও পণ্য', 'Customer & Product'),
+                tr('পরিমাণ (Sft/Pcs)', 'Qty (Sft/Pcs)'),
+                tr('দর (৳)', 'Rate (৳)'),
+                tr('মোট টাকা (৳)', 'Total (৳)'),
+              ],
               rows,
-              total: ['', '', '', 'সর্বমোট =', tQty.toFixed(2), '', `৳ ${formatMoney(tTotal)}`],
+              total: ['', '', '', tr('সর্বমোট =', 'Total ='), tQty.toFixed(2), '', `৳ ${formatMoney(tTotal)}`],
             },
           ],
         };
@@ -597,10 +659,10 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         // Account Type Wise Sales (Cash vs Credit)
         const typeText =
           selectedAccountType === 1
-            ? 'নগদ / সম্পূর্ণ পরিশোধ (Cash)'
+            ? tr('নগদ / সম্পূর্ণ পরিশোধ', 'Cash / Full Paid')
             : selectedAccountType === 2
-            ? 'বাকি / বকেয়া আছে (Credit)'
-            : 'সকল লেনদেন (All Account Types)';
+            ? tr('বাকি / বকেয়া আছে', 'Credit / Has Due')
+            : tr('সকল লেনদেন', 'All Account Types');
 
         const rows: string[][] = [];
         let tSub2 = 0;
@@ -619,7 +681,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
           rows.push([
             String(sl++),
             String(v.no),
-            formatDateBangla(v.date),
+            fmtDate(v.date),
             v.custName,
             formatMoney(sub2),
             formatMoney(paid),
@@ -630,14 +692,30 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         });
 
         return {
-          title: 'Account Type Wise Sales Report (হিসাবের ধরনভিত্তিক বিক্রয়)',
+          title: tr('হিসাবের ধরনভিত্তিক বিক্রয় রিপোর্ট', 'Account Type Wise Sales Report'),
           period: periodText,
-          info: [`লেনদেনের ধরন: ${typeText}`],
+          info: [`${tr('লেনদেনের ধরন', 'Transaction Type')}: ${typeText}`],
           blocks: [
             {
-              heads: ['SL', 'Invoice', 'তারিখ', 'গ্রাহকের নাম', 'বিক্রয় মূল্য (৳)', 'জমা (৳)', 'বাকি (৳)'],
+              heads: [
+                'SL',
+                tr('ইনভয়েস', 'Invoice'),
+                tr('তারিখ', 'Date'),
+                tr('গ্রাহকের নাম', 'Customer Name'),
+                tr('বিক্রয় মূল্য (৳)', 'Sales Amount (৳)'),
+                tr('জমা (৳)', 'Paid (৳)'),
+                tr('বাকি (৳)', 'Due (৳)'),
+              ],
               rows,
-              total: ['', '', '', 'সর্বমোট =', `৳ ${formatMoney(tSub2)}`, `৳ ${formatMoney(tPaid)}`, `৳ ${formatMoney(tSub2 - tPaid)}`],
+              total: [
+                '',
+                '',
+                '',
+                tr('সর্বমোট =', 'Total ='),
+                `৳ ${formatMoney(tSub2)}`,
+                `৳ ${formatMoney(tPaid)}`,
+                `৳ ${formatMoney(tSub2 - tPaid)}`,
+              ],
             },
           ],
         };
@@ -655,20 +733,26 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
           const lsum = v.items.reduce((s, it) => s + (it.total || 0), 0);
           const sub2 = lsum + (v.labor || 0) - (v.discount || 0);
           const q = v.items.reduce((s, it) => s + (it.isTile ? it.sft : it.piece), 0);
-          rows.push([String(sl++), String(v.no), formatDateBangla(v.date), q.toFixed(2), formatMoney(sub2)]);
+          rows.push([String(sl++), String(v.no), fmtDate(v.date), q.toFixed(2), formatMoney(sub2)]);
           tQty += q;
           tSub2 += sub2;
         });
 
         return {
-          title: 'Dealer Wise Sales Report (ডিলার / রেফারেন্সভিত্তিক বিক্রয়)',
+          title: tr('ডিলার / রেফারেন্সভিত্তিক বিক্রয় রিপোর্ট', 'Dealer Wise Sales Report'),
           period: periodText,
-          info: [`ডিলার / রেফারেন্স নাম: ${selectedDealer || '—'}`],
+          info: [`${tr('ডিলার / রেফারেন্স নাম', 'Dealer / Reference')}: ${selectedDealer || '—'}`],
           blocks: [
             {
-              heads: ['SL', 'Invoice', 'তারিখ', 'পরিমাণ (Sft/Qty)', 'বিক্রয় মূল্য (৳)'],
+              heads: [
+                'SL',
+                tr('ইনভয়েস', 'Invoice'),
+                tr('তারিখ', 'Date'),
+                tr('পরিমাণ (Sft/Qty)', 'Qty (Sft/Qty)'),
+                tr('বিক্রয় মূল্য (৳)', 'Sales Amount (৳)'),
+              ],
               rows,
-              total: ['', '', 'সর্বমোট =', tQty.toFixed(2), `৳ ${formatMoney(tSub2)}`],
+              total: ['', '', tr('সর্বমোট =', 'Total ='), tQty.toFixed(2), `৳ ${formatMoney(tSub2)}`],
             },
           ],
         };
@@ -706,21 +790,26 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
           });
 
         return {
-          title: 'Product Wise Sales Report (পণ্যভিত্তিক বিক্রয় খতিয়ান)',
+          title: tr('পণ্যভিত্তিক বিক্রয় খতিয়ান', 'Product Wise Sales Report'),
           period: periodText,
-          info: [`পণ্য: ${prod ? prod.name : 'সকল পণ্য (All Products)'}`],
+          info: [`${tr('পণ্য', 'Product')}: ${prod ? prod.name : tr('সকল পণ্য', 'All Products')}`],
           blocks: [
             {
-              heads: ['SL', 'পণ্যের নাম (Product Name)', 'মোট বিক্রয় পরিমাণ (Sft/Pcs)', 'মোট বিক্রয় মূল্য (৳)'],
+              heads: [
+                'SL',
+                tr('পণ্যের নাম', 'Product Name'),
+                tr('মোট বিক্রয় পরিমাণ (Sft/Pcs)', 'Total Sold Qty (Sft/Pcs)'),
+                tr('মোট বিক্রয় মূল্য (৳)', 'Total Sales Value (৳)'),
+              ],
               rows,
-              total: ['', 'সর্বমোট =', tQty.toFixed(2), `৳ ${formatMoney(tAmount)}`],
+              total: ['', tr('সর্বমোট =', 'Total ='), tQty.toFixed(2), `৳ ${formatMoney(tAmount)}`],
             },
           ],
         };
       }
 
       case 7: {
-        // Stock Report (স্টক রিপোর্ট) - Matching stock report.jpg
+        // Stock Report
         const filtered = products.filter((p) => {
           const matchVendor =
             selectedReportVendor === 'all' ||
@@ -779,21 +868,29 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         const printDateStr = getPrintDateTime();
 
         return {
-          title: 'Stock Report',
-          period: `Stock Date: ${stockDateStr}`,
+          title: tr('স্টক রিপোর্ট (Stock Report)', 'Stock Report'),
+          period: `${tr('স্টক তারিখ', 'Stock Date')}: ${stockDateStr}`,
           reportType: 'stock_report',
           supplierName: supplierDisplay,
           stockDate: stockDateStr,
           printDate: printDateStr,
           blocks: [
             {
-              heads: ['ProductID', 'Product', 'Size', 'GradeName', 'TypeName', 'Stock(Sft)', 'Closing Cartoon|Pcs'],
+              heads: [
+                'ProductID',
+                tr('পণ্য', 'Product'),
+                tr('মাপ', 'Size'),
+                tr('গ্রেড', 'GradeName'),
+                tr('ধরন', 'TypeName'),
+                'Stock(Sft)',
+                'Closing Cartoon|Pcs',
+              ],
               rows,
               total: [
-                'মোট',
-                `${filtered.length} টি আইটেম`,
+                tr('মোট', 'Total'),
+                `${filtered.length} ${tr('টি আইটেম', 'items')}`,
                 '',
-                selectedReportGrade !== 'all' ? `Grade ${selectedReportGrade}` : 'All Grades',
+                selectedReportGrade !== 'all' ? `Grade ${selectedReportGrade}` : tr('সকল গ্রেড', 'All Grades'),
                 '',
                 grandSft.toFixed(2),
                 `${grandBox}|${grandPiece}`,
@@ -801,14 +898,23 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             },
           ],
           summary: [
-            ['সাপ্লায়ার / ভেন্ডর', supplierDisplay],
-            ['মোট প্রোডাক্ট', `${filtered.length} টি`],
-            ['Grade A আইটেম', `${gradeStats.A.count} টি (${gradeStats.A.box} বক্স, ${gradeStats.A.sft.toFixed(2)} Sft)`],
-            ['Grade B আইটেম', `${gradeStats.B.count} টি (${gradeStats.B.box} বক্স, ${gradeStats.B.sft.toFixed(2)} Sft)`],
-            ['Grade C আইটেম', `${gradeStats.C.count} টি (${gradeStats.C.box} বক্স, ${gradeStats.C.sft.toFixed(2)} Sft)`],
-            ['মোট কার্টন ও পিস স্টক', `${grandBox} Cartoon | ${grandPiece} Pcs`],
-            ['মোট স্টক স্কয়ার ফিট (Sft)', `${grandSft.toFixed(2)} Sft`],
-            ['মোট স্টক বিক্রয় মূল্য', `৳ ${formatMoney(grandValue)}`],
+            [tr('সাপ্লায়ার / ভেন্ডর', 'Supplier / Vendor'), supplierDisplay],
+            [tr('মোট প্রোডাক্ট', 'Total Products'), `${filtered.length} ${tr('টি', 'items')}`],
+            [
+              tr('Grade A আইটেম', 'Grade A Items'),
+              `${gradeStats.A.count} (${gradeStats.A.box} ${tr('বক্স', 'Box')}, ${gradeStats.A.sft.toFixed(2)} Sft)`,
+            ],
+            [
+              tr('Grade B আইটেম', 'Grade B Items'),
+              `${gradeStats.B.count} (${gradeStats.B.box} ${tr('বক্স', 'Box')}, ${gradeStats.B.sft.toFixed(2)} Sft)`,
+            ],
+            [
+              tr('Grade C আইটেম', 'Grade C Items'),
+              `${gradeStats.C.count} (${gradeStats.C.box} ${tr('বক্স', 'Box')}, ${gradeStats.C.sft.toFixed(2)} Sft)`,
+            ],
+            [tr('মোট কার্টন ও পিস স্টক', 'Total Cartoon & Pcs'), `${grandBox} Cartoon | ${grandPiece} Pcs`],
+            [tr('মোট স্টক স্কয়ার ফিট (Sft)', 'Total Stock (Sft)'), `${grandSft.toFixed(2)} Sft`],
+            [tr('মোট স্টক বিক্রয় মূল্য', 'Total Stock Value'), `৳ ${formatMoney(grandValue)}`],
           ] as Array<[string, string]>,
         };
       }
@@ -877,7 +983,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             dealerMap.set(key, { dealerLabel: dealerName, items: [] });
           }
           dealerMap.get(key)!.items.push({
-            lastPayDate: latestDateStr ? formatDDMMYYYY(latestDateStr) : 'জমা নেই',
+            lastPayDate: latestDateStr ? formatDDMMYYYY(latestDateStr) : tr('জমা নেই', 'No Payment'),
             lastPayTs: latestTs,
             custName: cust.name,
             due,
@@ -897,27 +1003,34 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
           grandTotalDue += groupTotal;
           totalDueCustomers += sortedItems.length;
           return {
-            caption: `Dealer: ${grp.dealerLabel}`,
-            heads: ['Date', 'Customer Name', 'Due amount'],
+            caption: `${tr('ডিলার', 'Dealer')}: ${grp.dealerLabel}`,
+            heads: [tr('তারিখ', 'Date'), tr('গ্রাহকের নাম', 'Customer Name'), tr('বকেয়া (৳)', 'Due amount')],
             rows: sortedItems.map((it) => [it.lastPayDate, it.custName, formatMoney(it.due)]),
-            total: ['', `মোট (${sortedItems.length} জন কাস্টমার) =`, `৳ ${formatMoney(groupTotal)}`],
+            total: [
+              '',
+              `${tr('মোট', 'Total')} (${sortedItems.length} ${tr('জন কাস্টমার', 'customers')}) =`,
+              `৳ ${formatMoney(groupTotal)}`,
+            ],
           };
         });
 
         return {
-          title: 'Dealer Wise Due List',
-          period: `তারিখ: ${formatDateBangla(getTodayLocalDateStr())}`,
+          title: tr('ডিলারভিত্তিক বকেয়া তালিকা', 'Dealer Wise Due List'),
+          period: `${tr('তারিখ', 'Date')}: ${fmtDate(getTodayLocalDateStr())}`,
           reportType: 'dealer_due',
           info: [
             selectedDealer
-              ? `নির্বাচিত ডিলার: ${selectedDealer}`
-              : `সকল ডিলার (${sortedGroups.length} জন ডিলার, ${totalDueCustomers} জন বাকিদার কাস্টমার)`,
+              ? `${tr('নির্বাচিত ডিলার', 'Selected Dealer')}: ${selectedDealer}`
+              : tr(
+                  `সকল ডিলার (${sortedGroups.length} জন ডিলার, ${totalDueCustomers} জন বাকিদার কাস্টমার)`,
+                  `All Dealers (${sortedGroups.length} dealers, ${totalDueCustomers} due customers)`
+                ),
           ],
           blocks,
           summary: [
-            ['মোট ডিলার (Dealers)', `${sortedGroups.length} জন`],
-            ['মোট বাকিদার কাস্টমার', `${totalDueCustomers} জন`],
-            ['সর্বমোট ডিউ (Total Due)', `৳ ${formatMoney(grandTotalDue)}`],
+            [tr('মোট ডিলার', 'Total Dealers'), `${sortedGroups.length}`],
+            [tr('মোট বাকিদার কাস্টমার', 'Total Due Customers'), `${totalDueCustomers}`],
+            [tr('সর্বমোট ডিউ (Total Due)', 'Grand Total Due'), `৳ ${formatMoney(grandTotalDue)}`],
           ] as Array<[string, string]>,
         };
       }
@@ -936,7 +1049,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         <div>
           <h3 className="font-bold text-sm text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-200">
             <BarChart3 className="w-4 h-4 text-emerald-700" />
-            রিপোর্ট নির্বাচন (Select Report)
+            {tr('রিপোর্ট নির্বাচন', 'Select Report')}
           </h3>
           <div className="space-y-1 mt-2">
             {reportOptions.map((r) => (
@@ -960,9 +1073,9 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
 
         {/* Date Range */}
         <div className="bg-slate-50 p-3 rounded border border-slate-200 space-y-2">
-          <label className="font-bold text-slate-700 block">তারিখের সীমা (Date Range) :</label>
+          <label className="font-bold text-slate-700 block">{tr('তারিখের সীমা :', 'Date Range :')}</label>
           <div className="flex items-center gap-2">
-            <span className="w-10 text-slate-500 font-medium">From:</span>
+            <span className="w-10 text-slate-500 font-medium">{tr('হতে:', 'From:')}</span>
             <input
               type="date"
               value={dateFrom}
@@ -971,7 +1084,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-10 text-slate-500 font-medium">To:</span>
+            <span className="w-10 text-slate-500 font-medium">{tr('পর্যন্ত:', 'To:')}</span>
             <input
               type="date"
               value={dateTo}
@@ -984,7 +1097,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         {/* Dynamic Selectors depending on Report */}
         {selectedReportId === 2 && (
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">গ্রাহক নির্বাচন :</label>
+            <label className="font-bold text-slate-700 block">{tr('গ্রাহক নির্বাচন :', 'Select Customer :')}</label>
             <select
               value={selectedCustomerId || ''}
               onChange={(e) => setSelectedCustomerId(Number(e.target.value))}
@@ -1001,13 +1114,13 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
 
         {(selectedReportId === 3 || selectedReportId === 6) && (
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">পণ্য নির্বাচন :</label>
+            <label className="font-bold text-slate-700 block">{tr('পণ্য নির্বাচন :', 'Select Product :')}</label>
             <select
               value={selectedProductId || ''}
               onChange={(e) => setSelectedProductId(e.target.value ? Number(e.target.value) : null)}
               className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-slate-900 font-medium"
             >
-              <option value="">(সব পণ্য - All Products)</option>
+              <option value="">{tr('(সব পণ্য)', '(All Products)')}</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -1019,29 +1132,31 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
 
         {selectedReportId === 4 && (
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">হিসাবের ধরন (Account Type) :</label>
+            <label className="font-bold text-slate-700 block">{tr('হিসাবের ধরন :', 'Account Type :')}</label>
             <select
               value={selectedAccountType}
               onChange={(e) => setSelectedAccountType(Number(e.target.value))}
               className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-slate-900 font-medium"
             >
-              <option value={0}>সকল লেনদেন (All)</option>
-              <option value={1}>নগদ (সম্পূর্ণ পরিশোধ / Full Paid)</option>
-              <option value={2}>বাকি (বকেয়া আছে / Credit)</option>
+              <option value={0}>{tr('সকল লেনদেন', 'All Transactions')}</option>
+              <option value={1}>{tr('নগদ (সম্পূর্ণ পরিশোধ)', 'Cash (Full Paid)')}</option>
+              <option value={2}>{tr('বাকি (বকেয়া আছে)', 'Credit (Has Due)')}</option>
             </select>
           </div>
         )}
 
         {(selectedReportId === 5 || selectedReportId === 8) && (
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">ডিলার / রেফারেন্স :</label>
+            <label className="font-bold text-slate-700 block">{tr('ডিলার / রেফারেন্স :', 'Dealer / Reference :')}</label>
             <select
               value={selectedDealer}
               onChange={(e) => setSelectedDealer(e.target.value)}
               className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-slate-900 font-medium"
             >
               <option value="">
-                {selectedReportId === 8 ? '-- সকল ডিলার (All Dealers) --' : '-- ডিলার বাছুন --'}
+                {selectedReportId === 8
+                  ? tr('-- সকল ডিলার --', '-- All Dealers --')
+                  : tr('-- ডিলার বাছুন --', '-- Select Dealer --')}
               </option>
               {distinctDealers.map((d) => (
                 <option key={d} value={d}>
@@ -1055,13 +1170,13 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
         {selectedReportId === 7 && (
           <div className="space-y-3 bg-slate-50 p-3 rounded border border-slate-200">
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block text-xs">Supplier :</label>
+              <label className="font-bold text-slate-700 block text-xs">{tr('সরবরাহকারী / ভেন্ডর :', 'Supplier :')}</label>
               <select
                 value={selectedReportVendor}
                 onChange={(e) => setSelectedReportVendor(e.target.value)}
                 className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-slate-900 font-semibold"
               >
-                <option value="all">-- All Suppliers / Vendors --</option>
+                <option value="all">{tr('-- সকল ভেন্ডর --', '-- All Suppliers / Vendors --')}</option>
                 {availableVendors.map((v) => (
                   <option key={v} value={v}>
                     {v}
@@ -1071,7 +1186,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             </div>
 
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block text-xs">From :</label>
+              <label className="font-bold text-slate-700 block text-xs">{tr('তারিখ থেকে :', 'From :')}</label>
               <input
                 type="date"
                 value={dateFrom}
@@ -1088,14 +1203,14 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
               }}
               className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded shadow-xs cursor-pointer text-xs flex items-center justify-center gap-1.5"
             >
-              Submit
+              {tr('রিপোর্ট দেখুন', 'Submit')}
             </button>
 
             <div className="space-y-1 pt-1 border-t border-slate-200">
-              <label className="font-bold text-slate-700 block text-[11px]">ফিল্টার গ্রেড (Grade Filter) :</label>
+              <label className="font-bold text-slate-700 block text-[11px]">{tr('ফিল্টার গ্রেড :', 'Grade Filter :')}</label>
               <div className="grid grid-cols-4 gap-1">
                 {[
-                  { id: 'all', label: 'সকল', color: 'bg-slate-700' },
+                  { id: 'all', label: tr('সকল', 'All'), color: 'bg-slate-700' },
                   { id: 'A', label: 'Grade A', color: 'bg-emerald-700' },
                   { id: 'B', label: 'Grade B', color: 'bg-amber-700' },
                   { id: 'C', label: 'Grade C', color: 'bg-rose-700' },
@@ -1124,7 +1239,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded shadow-sm transition cursor-pointer flex items-center justify-center gap-2 text-xs active:scale-95"
           >
             <Printer className="w-4 h-4" />
-            প্রিন্ট করুন (Print)
+            {tr('প্রিন্ট করুন', 'Print')}
           </button>
           <button
             onClick={() => {
@@ -1132,7 +1247,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             }}
             className="w-full py-2.5 px-2 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5 text-xs"
           >
-            প্রিভিউ মোডাল
+            {tr('প্রিভিউ মোডাল', 'Preview Modal')}
           </button>
         </div>
       </div>
@@ -1146,7 +1261,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             <button
               onClick={() => setZoomScale((z) => Math.max(0.5, z - 0.1))}
               className="p-1 hover:bg-slate-700 rounded text-slate-300 cursor-pointer"
-              title="Zoom Out"
+              title={tr('ছোট করুন', 'Zoom Out')}
             >
               <ZoomOut className="w-4 h-4" />
             </button>
@@ -1154,14 +1269,14 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             <button
               onClick={() => setZoomScale((z) => Math.min(2.0, z + 0.1))}
               className="p-1 hover:bg-slate-700 rounded text-slate-300 cursor-pointer"
-              title="Zoom In"
+              title={tr('বড় করুন', 'Zoom In')}
             >
               <ZoomIn className="w-4 h-4" />
             </button>
             <button
               onClick={() => setZoomScale(1)}
               className="p-1 hover:bg-slate-700 rounded text-slate-300 cursor-pointer"
-              title="Fit Normal"
+              title={tr('স্বাভাবিক মাপ', 'Fit Normal')}
             >
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
@@ -1170,7 +1285,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
               className="ml-1 sm:ml-3 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs active:scale-95"
             >
               <Printer className="w-3.5 h-3.5" />
-              প্রিন্ট করুন (Print)
+              {tr('প্রিন্ট করুন', 'Print')}
             </button>
           </div>
         </div>
@@ -1183,7 +1298,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
               onClick={() => setStatusNotice('')}
               className="text-emerald-200 hover:text-white font-bold ml-3 text-xs cursor-pointer px-1.5 py-0.5 rounded hover:bg-emerald-800"
             >
-              ✕ বন্ধ করুন
+              ✕ {tr('বন্ধ করুন', 'Close')}
             </button>
           </div>
         )}
@@ -1195,7 +1310,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
             style={{ transform: `scale(${zoomScale})`, transformOrigin: 'top center' }}
             className="bg-white p-4 sm:p-8 w-full min-w-[640px] sm:min-w-0 max-w-[850px] shadow-lg rounded-sm border border-slate-300 text-slate-900 transition-transform duration-100"
           >
-            {/* 1. CUSTOMER TRANSACTION DETAIL VIEW (Matching transaction.jpg) */}
+            {/* 1. CUSTOMER TRANSACTION DETAIL VIEW */}
             {reportData?.reportType === 'customer_transaction' ? (
               <div>
                 <div className="text-center pb-2">
@@ -1205,7 +1320,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
 
                   <div className="my-3 flex justify-center">
                     <div className="border border-slate-900 px-6 py-1 text-sm font-bold text-slate-900">
-                      ক্রেতা (Customer) Transaction Detail
+                      {tr('ক্রেতার লেনদেন বিবরণী (Transaction Detail)', 'Customer Transaction Detail')}
                     </div>
                   </div>
                 </div>
@@ -1223,9 +1338,9 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
                             <th
                               key={hIdx}
                               className={`border border-slate-900 p-1.5 ${
-                                h === 'SL'
+                                hIdx === 0
                                   ? 'text-center w-10'
-                                  : h === 'Debit' || h === 'Credit'
+                                  : hIdx === 5 || hIdx === 6
                                   ? 'text-right'
                                   : 'text-left'
                               }`}
@@ -1264,16 +1379,16 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
                   <div className="flex justify-end mt-4">
                     <div className="w-64 font-mono text-xs">
                       <div className="flex justify-between py-1 font-bold text-slate-800">
-                        <span>সর্বমোট ডে.</span>
+                        <span>{tr('সর্বমোট ডে.', 'Total Debit')}</span>
                         <span>{reportData.totalsRight.debit}</span>
                       </div>
                       <div className="flex justify-between py-1 font-bold text-slate-800">
-                        <span>সর্বমোট ক্রে.</span>
+                        <span>{tr('সর্বমোট ক্রে.', 'Total Credit')}</span>
                         <span>{reportData.totalsRight.credit}</span>
                       </div>
                       <div className="border-t border-slate-900 my-1"></div>
                       <div className="flex justify-between py-1 font-black text-sm text-red-600">
-                        <span>মোট বকেয়া</span>
+                        <span>{tr('মোট বকেয়া', 'Total Due')}</span>
                         <span>{reportData.totalsRight.due}</span>
                       </div>
                     </div>
@@ -1281,17 +1396,17 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
                 )}
               </div>
             ) : reportData?.reportType === 'stock_report' ? (
-              /* 2. STOCK REPORT VIEW (Matching stock report.jpg) */
+              /* 2. STOCK REPORT VIEW */
               <div>
                 <div className="text-center pb-1">
                   <h1 className="text-2xl font-bold tracking-tight text-slate-900">{shop.name}</h1>
                   <p className="text-xs font-semibold text-slate-700 mt-0.5">{shop.address}</p>
                   <h2 className="text-base font-bold text-slate-900 mt-2">{reportData.supplierName}</h2>
-                  <p className="text-xs text-slate-600">Stock Date: {reportData.stockDate}</p>
+                  <p className="text-xs text-slate-600">{tr('স্টক তারিখ:', 'Stock Date:')} {reportData.stockDate}</p>
                 </div>
 
                 <div className="flex justify-end text-[11px] text-slate-700 font-mono mb-1">
-                  | Print Date : {reportData.printDate}
+                  | {tr('প্রিন্ট সময়:', 'Print Date :')} {reportData.printDate}
                 </div>
 
                 {reportData.blocks.map((block, bIdx) => (
@@ -1303,10 +1418,8 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
                             <th
                               key={hIdx}
                               className={`py-1.5 px-2 ${
-                                h === 'GradeName'
+                                hIdx === 3
                                   ? 'text-center'
-                                  : h === 'Closing Cartoon|Pcs' || h === 'Stock(Sft)'
-                                  ? 'text-left'
                                   : 'text-left'
                               }`}
                             >
@@ -1371,7 +1484,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
                 <div className="border-b-2 border-slate-800 pb-3 mb-4 text-center">
                   <h2 className="text-2xl font-bold tracking-tight text-slate-900">{shop.name}</h2>
                   <p className="text-xs text-slate-600 mt-0.5">{shop.address}</p>
-                  <p className="text-xs text-slate-600">ফোন: {shop.phones}</p>
+                  <p className="text-xs text-slate-600">{tr('ফোন:', 'Phone:')} {shop.phones}</p>
                   <div className="mt-3">
                     <h3 className="text-base font-bold uppercase tracking-wider text-slate-800 border-b border-slate-400 inline-block px-3 pb-0.5">
                       {reportData?.title}
@@ -1391,7 +1504,7 @@ export const SalesReportView: React.FC<SalesReportViewProps> = ({
                 {/* Blocks */}
                 {reportData?.blocks && reportData.blocks.length === 0 && reportData.reportType === 'dealer_due' && (
                   <div className="p-8 text-center text-slate-500 border border-dashed border-slate-300 rounded mb-5">
-                    ডিল অনুযায়ী কোনো কাস্টমারের বকেয়া পাওয়া যায়নি।
+                    {tr('ডিল অনুযায়ী কোনো কাস্টমারের বকেয়া পাওয়া যায়নি।', 'No due found for customers by dealer.')}
                   </div>
                 )}
                 {reportData?.blocks.map((block, bIdx) => (

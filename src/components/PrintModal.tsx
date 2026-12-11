@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { Customer, DeliveryChallan, Invoice, Payment, ShopConfig, StockInRecord } from '../types';
+import { AppUser, Customer, DeliveryChallan, Invoice, Payment, ShopConfig, StockInRecord } from '../types';
 import { formatMoney, formatQty, inWords, formatDateBangla, formatDateTimeBangla } from '../utils/numberWords';
 import { Printer, X, Truck, CheckCircle2 } from 'lucide-react';
 import { StorageService } from '../services/storage';
 import { printHtmlContent } from '../utils/printHelper';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface PrintModalProps {
   type: 'invoice' | 'challan' | 'receipt' | 'report' | 'delivery_challan' | 'stock_in';
@@ -34,6 +35,7 @@ interface PrintModalProps {
     };
   };
   shop: ShopConfig;
+  currentUser?: AppUser;
   onClose: () => void;
 }
 
@@ -142,10 +144,13 @@ export const PrintModal: React.FC<PrintModalProps> = ({
   stockInRecord,
   reportData,
   shop,
+  currentUser,
   onClose,
 }) => {
+  const { tr } = useLanguage();
   const printableRef = useRef<HTMLDivElement>(null);
   const [printNotice, setPrintNotice] = useState<string>('');
+  const activeUserName = currentUser?.name || StorageService.getCurrentUser().name || shop.preparedBy || '';
 
   const getDocTitle = () => {
     return type === 'invoice'
@@ -165,7 +170,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
   const handlePrint = () => {
     if (!printableRef.current) return;
     printHtmlContent(printableRef.current.innerHTML, getDocTitle());
-    setPrintNotice('প্রিন্ট ডায়ালগ চালু করা হয়েছে।');
+    setPrintNotice(tr('প্রিন্ট ডায়ালগ চালু করা হয়েছে।', 'Print dialog opened.'));
   };
 
   const totals = invoice ? StorageService.getInvoiceTotals(invoice) : null;
@@ -182,31 +187,42 @@ export const PrintModal: React.FC<PrintModalProps> = ({
           <div className="flex items-center gap-2 font-medium text-xs sm:text-sm min-w-0">
             <Printer className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="font-semibold truncate">
-              {type === 'invoice' && `বিক্রয় চালান / ইনভয়েস প্রিভিউ (Invoice #${invoice?.no})`}
-              {type === 'challan' && `ডেলিভারি চালান প্রিভিউ (Challan #${invoice?.no})`}
+              {type === 'invoice' &&
+                tr(`বিক্রয় চালান / ইনভয়েস প্রিভিউ (Invoice #${invoice?.no})`, `Sales Invoice Preview (Invoice #${invoice?.no})`)}
+              {type === 'challan' &&
+                tr(`ডেলিভারি চালান প্রিভিউ (Challan #${invoice?.no})`, `Delivery Challan Preview (Challan #${invoice?.no})`)}
               {type === 'delivery_challan' &&
                 (deliveryChallan?.outType === 'manual' || deliveryChallan?.invoiceNo === 0
-                  ? `ম্যানুয়াল স্টক আউট স্লিপ (${deliveryChallan?.manualRefNo || deliveryChallan?.challanNo})`
-                  : `ডেলিভারি ট্রিপ চালান (${deliveryChallan?.challanNo})`)}
-              {type === 'stock_in' && `স্টক ইন / ভেন্ডর চালান রিসিট (#${stockInRecord?.id})`}
-              {type === 'receipt' && `টাকা জমার রশিদ প্রিভিউ (Money Receipt #${payment?.id})`}
-              {type === 'report' && `রিপোর্ট প্রিন্ট প্রিভিউ (${reportData?.title})`}
+                  ? tr(
+                      `ম্যানুয়াল স্টক আউট স্লিপ (${deliveryChallan?.manualRefNo || deliveryChallan?.challanNo})`,
+                      `Manual Stock Out Slip (${deliveryChallan?.manualRefNo || deliveryChallan?.challanNo})`
+                    )
+                  : tr(
+                      `ডেলিভারি ট্রিপ চালান (${deliveryChallan?.challanNo})`,
+                      `Delivery Trip Challan (${deliveryChallan?.challanNo})`
+                    ))}
+              {type === 'stock_in' &&
+                tr(`স্টক ইন / ভেন্ডর চালান রিসিট (#${stockInRecord?.id})`, `Stock In / Vendor Challan Receipt (#${stockInRecord?.id})`)}
+              {type === 'receipt' &&
+                tr(`টাকা জমার রশিদ প্রিভিউ (Money Receipt #${payment?.id})`, `Money Receipt Preview (#${payment?.id})`)}
+              {type === 'report' &&
+                tr(`রিপোর্ট প্রিন্ট প্রিভিউ (${reportData?.title})`, `Report Print Preview (${reportData?.title})`)}
             </span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handlePrint}
-              title="সরাসরি প্রিন্ট করুন"
+              title={tr('সরাসরি প্রিন্ট করুন', 'Print directly')}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold cursor-pointer shadow-sm transition active:scale-95"
             >
               <Printer className="w-4 h-4" />
-              প্রিন্ট করুন (Print)
+              {tr('প্রিন্ট করুন (Print)', 'Print')}
             </button>
             <button
               onClick={onClose}
               className="p-1.5 hover:bg-slate-700 rounded text-slate-300 hover:text-white transition cursor-pointer"
-              aria-label="বন্ধ করুন"
+              aria-label={tr('বন্ধ করুন', 'Close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -224,7 +240,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
               onClick={() => setPrintNotice('')}
               className="text-emerald-200 hover:text-white font-bold ml-3 text-xs cursor-pointer px-1.5 py-0.5 rounded hover:bg-emerald-800"
             >
-              ✕ বন্ধ করুন
+              ✕ {tr('বন্ধ করুন', 'Close')}
             </button>
           </div>
         )}
@@ -251,7 +267,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                   {shop.name || 'NOOR TILES & FITTINGS'}
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-700 mt-0.5 font-medium">{shop.address}</p>
-                <p className="text-xs text-slate-600 font-medium">মোবাইল: {shop.phones}</p>
+                <p className="text-xs text-slate-600 font-medium">{tr('মোবাইল:', 'Mobile:')} {shop.phones}</p>
                 {shop.web && <p className="text-xs text-slate-500">{shop.web}</p>}
               </div>
             )}
@@ -306,7 +322,9 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                     <div className="flex border-b border-slate-900 pb-0.5">
                       <span className="font-bold shrink-0 w-28 text-slate-900">Coustomer Deal :</span>
                       <span className="text-slate-800">
-                        {invoice.deal ? `${invoice.deal} (যে কোনো প্রয়োজনে)` : '(যে কোনো প্রয়োজনে)'}
+                        {invoice.deal
+                          ? `${invoice.deal} (${tr('যে কোনো প্রয়োজনে', 'For any query')})`
+                          : `(${tr('যে কোনো প্রয়োজনে', 'For any query')})`}
                       </span>
                     </div>
                   </div>
@@ -447,9 +465,9 @@ export const PrintModal: React.FC<PrintModalProps> = ({
 
                         {/* Special Bengali Notice from shop config */}
                         <div className="text-xs text-slate-900 leading-snug font-medium mb-3">
-                          <div className="font-bold">বিশেষ দ্র:</div>
+                          <div className="font-bold">{tr('বিশেষ দ্র:', 'Special Note:')}</div>
                           <div className="whitespace-pre-line">
-                            {shop.note || 'চায়না, ভেজা, সিমেন্ট লাগানো টাইলস ফেরত যোগ্য নয়।\nঅবশ্যই ২ মাসের ভিতর টাইলস ফেরত দিতে হবে।'}
+                            {shop.note || tr('চায়না, ভেজা, সিমেন্ট লাগানো টাইলস ফেরত যোগ্য নয়।\nঅবশ্যই ২ মাসের ভিতর টাইলস ফেরত দিতে হবে।', 'China, wet, or cemented tiles are non-returnable.\nReturns must be made within 2 months.')}
                           </div>
                         </div>
                       </div>
@@ -537,9 +555,9 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                       <span className="capitalize">{type === 'invoice' ? 'customer signature' : 'Customer Signature'}</span>
                     </div>
                     <div>
-                      {shop.preparedBy ? (
+                      {(invoice.preparedBy || activeUserName) ? (
                         <div className="text-[11px] font-bold text-slate-900 font-mono mb-0.5">
-                          #{shop.preparedBy}#
+                          #{invoice.preparedBy || activeUserName}#
                         </div>
                       ) : (
                         <div className="h-4"></div>
@@ -572,11 +590,13 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                 <div className="flex justify-between items-start gap-4 mb-4 text-xs">
                   <div className="space-y-1 border border-slate-300 rounded p-2.5 w-1/2 bg-slate-50/50">
                     <p className="text-slate-500 text-[10px] font-bold uppercase tracking-wider">
-                      {isManualOut ? 'প্রাপক / স্টক আউট বিবরণ (Issued To)' : 'মাল ডেলিভারি গ্রহীতা (Delivery To)'}
+                      {isManualOut
+                        ? tr('প্রাপক / স্টক আউট বিবরণ (Issued To)', 'Issued To (Manual Stock Out)')
+                        : tr('মাল ডেলিভারি গ্রহীতা (Delivery To)', 'Delivery To')}
                     </p>
                     <p className="font-bold text-slate-900 text-sm">{deliveryChallan.custName}</p>
-                    {deliveryChallan.address && <p className="text-slate-700">ঠিকানা: {deliveryChallan.address}</p>}
-                    {deliveryChallan.phone && <p className="text-slate-700">মোবাইল: {deliveryChallan.phone}</p>}
+                    {deliveryChallan.address && <p className="text-slate-700">{tr('ঠিকানা:', 'Address:')} {deliveryChallan.address}</p>}
+                    {deliveryChallan.phone && <p className="text-slate-700">{tr('মোবাইল:', 'Mobile:')} {deliveryChallan.phone}</p>}
                     {deliveryChallan.deal && (
                       <p className="text-slate-800 font-semibold bg-amber-50 px-1 py-0.5 rounded border border-amber-200 inline-block mt-0.5">
                         Cust. Deal: {deliveryChallan.deal}
@@ -590,10 +610,12 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                         isManualOut ? 'bg-amber-700' : 'bg-emerald-800'
                       }`}
                     >
-                      {isManualOut ? 'MANUAL STOCK OUT (ম্যানুয়াল আউট)' : 'DELIVERY SLIP (ডেলিভারি চালান)'}
+                      {isManualOut
+                        ? tr('MANUAL STOCK OUT (ম্যানুয়াল আউট)', 'MANUAL STOCK OUT')
+                        : tr('DELIVERY SLIP (ডেলিভারি চালান)', 'DELIVERY CHALLAN')}
                     </div>
                     <p className="font-semibold text-slate-800">
-                      {isManualOut ? 'ম্যানুয়াল নম্বর: ' : 'Challan No: '}
+                      {isManualOut ? tr('ম্যানুয়াল নম্বর: ', 'Manual Ref No: ') : 'Challan No: '}
                       <span className="font-mono font-bold text-base text-emerald-900">
                         {isManualOut ? deliveryChallan.manualRefNo || deliveryChallan.challanNo : deliveryChallan.challanNo}
                       </span>
@@ -604,21 +626,24 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                       </p>
                     ) : (
                       <p className="text-amber-800 font-semibold text-[11px]">
-                        রেফারেন্স: চালানবিহীন ম্যানুয়াল স্টক আউট ({deliveryChallan.challanNo})
+                        {tr(
+                          `রেফারেন্স: চালানবিহীন ম্যানুয়াল স্টক আউট (${deliveryChallan.challanNo})`,
+                          `Reference: Non-Invoice Manual Stock Out (${deliveryChallan.challanNo})`
+                        )}
                       </p>
                     )}
                     <p className="text-slate-600 font-medium">
-                      {isManualOut ? 'স্টক আউট তারিখ: ' : 'ডেলিভারি তারিখ: '}
+                      {isManualOut ? tr('স্টক আউট তারিখ: ', 'Stock Out Date: ') : tr('ডেলিভারি তারিখ: ', 'Delivery Date: ')}
                       {formatDateTimeBangla(deliveryChallan.date)}
                     </p>
                     {deliveryChallan.vehicleNo && deliveryChallan.vehicleNo !== '—' && (
                       <p className="text-slate-700 font-semibold">
-                        গাড়ি / মাধ্যম: {deliveryChallan.vehicleNo}
+                        {tr('গাড়ি / মাধ্যম:', 'Vehicle / Carrier:')} {deliveryChallan.vehicleNo}
                       </p>
                     )}
                     {deliveryChallan.driverName && deliveryChallan.driverName !== '—' && (
                       <p className="text-slate-600">
-                        ড্রাইভার: {deliveryChallan.driverName} {deliveryChallan.driverPhone && deliveryChallan.driverPhone !== '—' ? `(${deliveryChallan.driverPhone})` : ''}
+                        {tr('ড্রাইভার:', 'Driver:')} {deliveryChallan.driverName} {deliveryChallan.driverPhone && deliveryChallan.driverPhone !== '—' ? `(${deliveryChallan.driverPhone})` : ''}
                       </p>
                     )}
                   </div>
@@ -628,19 +653,19 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                 <h4 className="font-bold text-slate-800 text-xs mb-1.5 flex items-center gap-1.5">
                   <Truck className="w-3.5 h-3.5 text-emerald-700" />
                   {isManualOut
-                    ? 'ম্যানুয়াল স্টক আউটকৃত মালের বিবরণ (Manual Stock Out Items):'
-                    : 'বর্তমান ট্রিপে পাঠানো মালের বিবরণ (Items Dispatched in this Trip):'}
+                    ? tr('ম্যানুয়াল স্টক আউটকৃত মালের বিবরণ (Manual Stock Out Items):', 'Manual Stock Out Items:')
+                    : tr('বর্তমান ট্রিপে পাঠানো মালের বিবরণ (Items Dispatched in this Trip):', 'Items Dispatched in this Trip:')}
                 </h4>
                 <table className="w-full text-xs border-collapse border border-slate-400 mb-4">
                   <thead>
                     <tr className="bg-slate-100 text-slate-800 border-b border-slate-400 font-bold">
                       <th className="border border-slate-400 p-1.5 w-8 text-center">SL</th>
-                      <th className="border border-slate-400 p-1.5 text-left">পণ্যের বিবরণ (Product)</th>
-                      <th className="border border-slate-400 p-1.5 text-center w-20">মাপ (Dim)</th>
-                      <th className="border border-slate-400 p-1.5 text-center w-16">বক্স (Box)</th>
-                      <th className="border border-slate-400 p-1.5 text-center w-16">পিস (Piece)</th>
-                      <th className="border border-slate-400 p-1.5 text-right w-20">মোট SFT</th>
-                      <th className="border border-slate-400 p-1.5 text-center w-24">মন্তব্য</th>
+                      <th className="border border-slate-400 p-1.5 text-left">{tr('পণ্যের বিবরণ (Product)', 'Product Description')}</th>
+                      <th className="border border-slate-400 p-1.5 text-center w-20">{tr('মাপ (Dim)', 'Dim')}</th>
+                      <th className="border border-slate-400 p-1.5 text-center w-16">{tr('বক্স (Box)', 'Box')}</th>
+                      <th className="border border-slate-400 p-1.5 text-center w-16">{tr('পিস (Piece)', 'Piece')}</th>
+                      <th className="border border-slate-400 p-1.5 text-right w-20">{tr('মোট SFT', 'Total SFT')}</th>
+                      <th className="border border-slate-400 p-1.5 text-center w-24">{tr('মন্তব্য', 'Remarks')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -663,7 +688,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                     ))}
                     <tr className="bg-slate-100 font-bold border-t-2 border-slate-400">
                       <td colSpan={3} className="border border-slate-400 p-1.5 text-right">
-                        বর্তমান চালানে মোট =
+                        {tr('বর্তমান চালানে মোট =', 'Total in This Slip =')}
                       </td>
                       <td className="border border-slate-400 p-1.5 text-center font-mono">
                         {formatQty(deliveryChallan.items.reduce((s, i) => s + (i.box || 0), 0))}
@@ -683,7 +708,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
 
                 {deliveryChallan.note && (
                   <div className="border border-slate-300 rounded p-2 text-xs bg-slate-50 mb-4">
-                    <span className="font-bold text-slate-700">ডেলিভারি নোট: </span>
+                    <span className="font-bold text-slate-700">{tr('ডেলিভারি নোট:', 'Delivery Note:')} </span>
                     <span className="text-slate-800">{deliveryChallan.note}</span>
                   </div>
                 )}
@@ -692,19 +717,43 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                   {shop.note}
                 </div>
 
-                {/* 4 Signatures */}
-                <div className="grid grid-cols-4 gap-4 mt-16 pt-3 text-center text-xs font-semibold text-slate-700">
-                  <div className="border-t border-dashed border-slate-400 pt-1.5">
-                    মাল বুঝিয়া পাইলাম (গ্রহীতা)
+                {/* 5 Signatures (including auto Prepared by) */}
+                <div className="grid grid-cols-5 gap-3 mt-16 pt-3 text-center text-[11px] font-semibold text-slate-700 items-end">
+                  <div>
+                    <div className="h-4"></div>
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('মাল বুঝিয়া পাইলাম (গ্রহীতা)', 'Received By (Customer)')}
+                    </div>
                   </div>
-                  <div className="border-t border-dashed border-slate-400 pt-1.5">
-                    ডেলিভারিম্যান / ড্রাইভার
+                  <div>
+                    {(deliveryChallan.dispatchedBy || activeUserName) ? (
+                      <div className="text-[11px] font-bold text-slate-900 font-mono mb-0.5">
+                        #{deliveryChallan.dispatchedBy || activeUserName}#
+                      </div>
+                    ) : (
+                      <div className="h-4"></div>
+                    )}
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('প্রস্তুতকারী (Prepared by)', 'Prepared by')}
+                    </div>
                   </div>
-                  <div className="border-t border-dashed border-slate-400 pt-1.5">
-                    স্টোর ইনচার্জ
+                  <div>
+                    <div className="h-4"></div>
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('ডেলিভারিম্যান / ড্রাইভার', 'Deliveryman / Driver')}
+                    </div>
                   </div>
-                  <div className="border-t border-dashed border-slate-400 pt-1.5">
-                    অনুমোদিত স্বাক্ষর
+                  <div>
+                    <div className="h-4"></div>
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('স্টোর ইনচার্জ', 'Store Incharge')}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="h-4"></div>
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('অনুমোদিত স্বাক্ষর', 'Authorised Signature')}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -716,20 +765,28 @@ export const PrintModal: React.FC<PrintModalProps> = ({
               <div>
                 <div className="text-center mb-4">
                   <h2 className="text-lg font-bold uppercase tracking-wider text-slate-800 border-b-2 border-slate-800 inline-block px-4 pb-1">
-                    STOCK IN / VENDOR PURCHASE RECEIPT (স্টক ইন রশিদ)
+                    {tr('STOCK IN / VENDOR PURCHASE RECEIPT (স্টক ইন রশিদ)', 'STOCK IN / VENDOR PURCHASE RECEIPT')}
                   </h2>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 mb-4 text-xs border border-slate-300 rounded p-3 bg-slate-50/50">
                   <div>
-                    <span className="text-slate-500 block">ভেন্ডর / সরবরাহকারী:</span>
+                    <span className="text-slate-500 block">{tr('ভেন্ডর / সরবরাহকারী:', 'Vendor / Supplier:')}</span>
                     <span className="font-bold text-slate-900 text-sm">{stockInRecord.vendorName}</span>
-                    <p className="text-slate-600 mt-1">ভেন্ডর চালান নং: <strong className="font-mono text-slate-800">{stockInRecord.vendorChallanNo || '—'}</strong></p>
+                    <p className="text-slate-600 mt-1">
+                      {tr('ভেন্ডর চালান নং:', 'Vendor Challan No:')} <strong className="font-mono text-slate-800">{stockInRecord.vendorChallanNo || '—'}</strong>
+                    </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-slate-600">রেফারেন্স / PO: <strong className="font-mono text-slate-900">{stockInRecord.referenceNo || '—'}</strong></p>
-                    <p className="text-slate-600">তারিখ: <strong className="font-mono">{formatDateTimeBangla(stockInRecord.date)}</strong></p>
-                    <p className="text-slate-600">রিসিভ করেছেন: <strong>{stockInRecord.receivedBy}</strong></p>
+                    <p className="text-slate-600">
+                      {tr('রেফারেন্স / PO:', 'Reference / PO:')} <strong className="font-mono text-slate-900">{stockInRecord.referenceNo || '—'}</strong>
+                    </p>
+                    <p className="text-slate-600">
+                      {tr('তারিখ:', 'Date:')} <strong className="font-mono">{formatDateTimeBangla(stockInRecord.date)}</strong>
+                    </p>
+                    <p className="text-slate-600">
+                      {tr('রিসিভ করেছেন:', 'Received By:')} <strong>{stockInRecord.receivedBy}</strong>
+                    </p>
                   </div>
                 </div>
 
@@ -737,13 +794,13 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                   <thead>
                     <tr className="bg-slate-100 font-bold text-slate-800">
                       <th className="border border-slate-400 p-1.5 text-center w-8">SL</th>
-                      <th className="border border-slate-400 p-1.5 text-left">পণ্য (Product)</th>
-                      <th className="border border-slate-400 p-1.5 text-center w-20">মাপ (Dim)</th>
+                      <th className="border border-slate-400 p-1.5 text-left">{tr('পণ্য (Product)', 'Product')}</th>
+                      <th className="border border-slate-400 p-1.5 text-center w-20">{tr('মাপ (Dim)', 'Dim')}</th>
                       <th className="border border-slate-400 p-1.5 text-center w-14">Box</th>
                       <th className="border border-slate-400 p-1.5 text-center w-14">Piece</th>
                       <th className="border border-slate-400 p-1.5 text-right w-16">SFT</th>
-                      <th className="border border-slate-400 p-1.5 text-right w-20">ক্রয় দর</th>
-                      <th className="border border-slate-400 p-1.5 text-right w-24">মোট মূল্য</th>
+                      <th className="border border-slate-400 p-1.5 text-right w-20">{tr('ক্রয় দর', 'Purchase Rate')}</th>
+                      <th className="border border-slate-400 p-1.5 text-right w-24">{tr('মোট মূল্য', 'Total Amount')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -760,7 +817,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                       </tr>
                     ))}
                     <tr className="bg-slate-100 font-bold border-t-2 border-slate-400">
-                      <td colSpan={3} className="border border-slate-400 p-1.5 text-right">সর্বমোট =</td>
+                      <td colSpan={3} className="border border-slate-400 p-1.5 text-right">{tr('সর্বমোট =', 'Grand Total =')}</td>
                       <td className="border border-slate-400 p-1.5 text-center font-mono">{formatQty(stockInRecord.items.reduce((s, i) => s + (i.box || 0), 0))}</td>
                       <td className="border border-slate-400 p-1.5 text-center font-mono">{formatQty(stockInRecord.items.reduce((s, i) => s + (i.piece || 0), 0))}</td>
                       <td className="border border-slate-400 p-1.5 text-right font-mono">{stockInRecord.items.reduce((s, i) => s + (i.isTile ? i.sft : i.piece), 0).toFixed(2)}</td>
@@ -772,17 +829,29 @@ export const PrintModal: React.FC<PrintModalProps> = ({
 
                 {stockInRecord.note && (
                   <div className="border border-slate-300 rounded p-2 text-xs bg-slate-50 mb-6">
-                    <span className="font-bold text-slate-700">নোট: </span>
+                    <span className="font-bold text-slate-700">{tr('নোট:', 'Note:')} </span>
                     <span className="text-slate-800">{stockInRecord.note}</span>
                   </div>
                 )}
 
-                <div className="flex justify-between mt-16 pt-3 text-xs font-semibold text-slate-700">
-                  <div className="border-t border-dashed border-slate-400 w-44 text-center pt-1.5">
-                    রিসিভ করেছেন (Store Incharge)
+                <div className="flex justify-between items-end mt-16 pt-3 text-xs font-semibold text-slate-700">
+                  <div className="w-48 text-center">
+                    {(stockInRecord.receivedBy || activeUserName) ? (
+                      <div className="text-[11px] font-bold text-slate-900 font-mono mb-0.5">
+                        #{stockInRecord.receivedBy || activeUserName}#
+                      </div>
+                    ) : (
+                      <div className="h-4"></div>
+                    )}
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('রিসিভ করেছেন (Prepared by)', 'Received By / Prepared by')}
+                    </div>
                   </div>
-                  <div className="border-t border-dashed border-slate-400 w-44 text-center pt-1.5">
-                    অনুমোদিত স্বাক্ষর (Authorised)
+                  <div className="w-44 text-center">
+                    <div className="h-4"></div>
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('অনুমোদিত স্বাক্ষর (Authorised)', 'Authorised Signature')}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -793,7 +862,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
               <div className="max-w-xl mx-auto py-4">
                 <div className="text-center mb-6">
                   <h2 className="text-xl font-bold uppercase tracking-wider text-slate-800 border-b-2 border-slate-800 inline-block px-4 pb-1">
-                    MONEY RECEIPT (টাকা জমার রশিদ)
+                    {tr('MONEY RECEIPT (টাকা জমার রশিদ)', 'MONEY RECEIPT')}
                   </h2>
                 </div>
 
@@ -803,21 +872,21 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                     <span className="font-mono font-bold text-slate-900 text-base">#{payment.id}</span>
                   </div>
                   <div className="flex justify-between border-b border-slate-200 pb-2">
-                    <span className="text-slate-600">তারিখ ও সময়:</span>
+                    <span className="text-slate-600">{tr('তারিখ ও সময়:', 'Date & Time:')}</span>
                     <span className="font-semibold text-slate-800">{formatDateTimeBangla(payment.date)}</span>
                   </div>
                   <div className="flex justify-between border-b border-slate-200 pb-2">
-                    <span className="text-slate-600">গ্রাহকের নাম:</span>
+                    <span className="text-slate-600">{tr('গ্রাহকের নাম:', 'Customer Name:')}</span>
                     <span className="font-bold text-slate-900 text-base">{payment.custName}</span>
                   </div>
                   <div className="flex justify-between border-b border-slate-200 pb-2">
-                    <span className="text-slate-600">জমার মাধ্যম:</span>
+                    <span className="text-slate-600">{tr('জমার মাধ্যম:', 'Payment Method:')}</span>
                     <span className="font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">
                       {payment.method}
                     </span>
                   </div>
                   <div className="flex justify-between border-b border-slate-200 pb-2 text-base">
-                    <span className="text-slate-800 font-bold">প্রাপ্ত টাকা (Received Amount):</span>
+                    <span className="text-slate-800 font-bold">{tr('প্রাপ্ত টাকা (Received Amount):', 'Received Amount:')}</span>
                     <span className="font-mono font-bold text-emerald-800 text-lg">
                       ৳ {formatMoney(payment.amount)}
                     </span>
@@ -825,13 +894,13 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                   {(payment.discount || 0) > 0 && (
                     <>
                       <div className="flex justify-between border-b border-slate-200 pb-2 text-sm">
-                        <span className="text-amber-800 font-bold">ডিসকাউন্ট / ছাড় (Discount):</span>
+                        <span className="text-amber-800 font-bold">{tr('ডিসকাউন্ট / ছাড় (Discount):', 'Discount / Rebate:')}</span>
                         <span className="font-mono font-bold text-amber-800">
                           ৳ {formatMoney(payment.discount || 0)}
                         </span>
                       </div>
                       <div className="flex justify-between border-b-2 border-slate-400 pb-2 text-sm bg-emerald-50/70 px-2 py-1 rounded">
-                        <span className="text-slate-900 font-bold">মোট সমন্বয় (Total Settled):</span>
+                        <span className="text-slate-900 font-bold">{tr('মোট সমন্বয় (Total Settled):', 'Total Settled:')}</span>
                         <span className="font-mono font-bold text-slate-900">
                           ৳ {formatMoney((payment.amount || 0) + (payment.discount || 0))}
                         </span>
@@ -839,33 +908,51 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                     </>
                   )}
                   <div className="border-b border-slate-200 pb-2 text-xs">
-                    <span className="text-slate-600 block mb-0.5">কথায় (In Word):</span>
+                    <span className="text-slate-600 block mb-0.5">{tr('কথায় (In Word):', 'In Words:')}</span>
                     <span className="font-semibold text-slate-800 italic">
                       {(payment.amount || 0) > 0
                         ? inWords(payment.amount)
-                        : 'শূন্য টাকা মাত্র (ডিসকাউন্ট দ্বারা সমন্বিত)'}
+                        : tr('শূন্য টাকা মাত্র (ডিসকাউন্ট দ্বারা সমন্বিত)', 'Zero Taka Only (Settled by Discount)')}
                     </span>
                   </div>
                   {payment.remark && (
                     <div className="border-b border-slate-200 pb-2 text-xs">
-                      <span className="text-slate-600">মন্তব্য: </span>
+                      <span className="text-slate-600">{tr('মন্তব্য:', 'Remark:')} </span>
                       <span className="text-slate-800">{payment.remark}</span>
                     </div>
                   )}
                   <div className="flex justify-between pt-1 text-sm">
-                    <span className="text-rose-700 font-semibold">বর্তমান অবশিষ্ট বাকি (Current Balance):</span>
+                    <span className="text-rose-700 font-semibold">{tr('বর্তমান অবশিষ্ট বাকি (Current Balance):', 'Current Remaining Balance:')}</span>
                     <span className="font-mono font-bold text-rose-800">
                       ৳ {formatMoney(StorageService.getCustomerBalance(payment.custId))}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex justify-between mt-16 pt-4 text-xs font-semibold text-slate-700">
-                  <div className="border-t border-dashed border-slate-400 w-44 text-center pt-1.5">
-                    Customer Signature
+                <div className="grid grid-cols-3 gap-6 mt-16 pt-4 text-center text-xs font-semibold text-slate-700 items-end">
+                  <div>
+                    <div className="h-4"></div>
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('ক্রেতার স্বাক্ষর', 'Customer Signature')}
+                    </div>
                   </div>
-                  <div className="border-t border-dashed border-slate-400 w-44 text-center pt-1.5">
-                    Authorised Signature
+                  <div>
+                    {(payment.preparedBy || activeUserName) ? (
+                      <div className="text-[11px] font-bold text-slate-900 font-mono mb-0.5">
+                        #{payment.preparedBy || activeUserName}#
+                      </div>
+                    ) : (
+                      <div className="h-4"></div>
+                    )}
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('প্রস্তুতকারী (Prepared by)', 'Prepared by')}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="h-4"></div>
+                    <div className="border-t border-dashed border-slate-400 pt-1.5">
+                      {tr('অনুমোদিত স্বাক্ষর', 'Authorised Signature')}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -894,7 +981,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
 
                     <div className="my-2 flex justify-center">
                       <div className="border border-slate-900 px-6 py-1 text-sm font-bold text-slate-900">
-                        ক্রেতা (Customer) Transaction Detail
+                        {tr('ক্রেতা (Customer) Transaction Detail', 'Customer Transaction Detail')}
                       </div>
                     </div>
 
@@ -911,9 +998,9 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                                 <th
                                   key={hIdx}
                                   className={`border border-slate-900 p-1.5 ${
-                                    h === 'SL'
+                                    hIdx === 0
                                       ? 'text-center w-10'
-                                      : h === 'Debit' || h === 'Credit'
+                                      : hIdx === 5 || hIdx === 6
                                       ? 'text-right'
                                       : 'text-left'
                                   }`}
@@ -952,16 +1039,16 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                       <div className="flex justify-end mt-4">
                         <div className="w-64 font-mono text-xs">
                           <div className="flex justify-between py-1 font-bold text-slate-800">
-                            <span>সর্বমোট ডে.</span>
+                            <span>{tr('সর্বমোট ডে.', 'Total Debit')}</span>
                             <span>{reportData.totalsRight.debit}</span>
                           </div>
                           <div className="flex justify-between py-1 font-bold text-slate-800">
-                            <span>সর্বমোট ক্রে.</span>
+                            <span>{tr('সর্বমোট ক্রে.', 'Total Credit')}</span>
                             <span>{reportData.totalsRight.credit}</span>
                           </div>
                           <div className="border-t border-slate-900 my-1"></div>
                           <div className="flex justify-between py-1 font-black text-sm text-red-600">
-                            <span>মোট বকেয়া</span>
+                            <span>{tr('মোট বকেয়া', 'Total Due')}</span>
                             <span>{reportData.totalsRight.due}</span>
                           </div>
                         </div>
@@ -983,13 +1070,15 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                         {shop.phones && <p className="text-xs font-semibold text-slate-700">{shop.phones}</p>}
                         {shop.web && <p className="text-[11px] text-slate-600">{shop.web}</p>}
                         <h2 className="text-base font-bold text-slate-900 mt-2">{reportData.supplierName}</h2>
-                        <p className="text-xs text-slate-600">Stock Date: {reportData.stockDate}</p>
+                        <p className="text-xs text-slate-600">
+                          {tr('স্টক তারিখ:', 'Stock Date:')} {reportData.stockDate}
+                        </p>
                       </div>
                       <div className="w-16 shrink-0"></div>
                     </div>
 
                     <div className="flex justify-end text-[11px] text-slate-700 font-mono mb-1">
-                      | Print Date : {reportData.printDate}
+                      | {tr('প্রিন্ট তারিখ :', 'Print Date :')} {reportData.printDate}
                     </div>
 
                     {reportData.blocks.map((block, bIdx) => (
@@ -1001,11 +1090,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                                 <th
                                   key={hIdx}
                                   className={`py-1.5 px-2 ${
-                                    h === 'GradeName'
-                                      ? 'text-center'
-                                      : h === 'Closing Cartoon|Pcs' || h === 'Stock(Sft)'
-                                      ? 'text-left'
-                                      : 'text-left'
+                                    hIdx === 3 ? 'text-center' : 'text-left'
                                   }`}
                                 >
                                   {h}
@@ -1189,22 +1274,22 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                   <div className="grid grid-cols-3 gap-4 text-center text-xs font-medium text-slate-900 items-end">
                     <div>
                       <div className="border-b border-dotted border-slate-800 mb-1 mx-4"></div>
-                      <span>Customer / Checker</span>
+                      <span>{tr('ক্রেতা / চেকার', 'Customer / Checker')}</span>
                     </div>
                     <div>
-                      {shop.preparedBy ? (
+                      {activeUserName ? (
                         <div className="text-[11px] font-bold text-slate-900 font-mono mb-0.5">
-                          #{shop.preparedBy}#
+                          #{activeUserName}#
                         </div>
                       ) : (
                         <div className="h-4"></div>
                       )}
                       <div className="border-b border-dotted border-slate-800 mb-1 mx-4"></div>
-                      <span>Prepared by</span>
+                      <span>{tr('প্রস্তুতকারী', 'Prepared by')}</span>
                     </div>
                     <div>
                       <div className="border-b border-dotted border-slate-800 mb-1 mx-4"></div>
-                      <span>Authorised by</span>
+                      <span>{tr('অনুমোদিত স্বাক্ষর', 'Authorised by')}</span>
                     </div>
                   </div>
                   <div className="text-center text-[10px] text-slate-600 mt-3 font-sans">

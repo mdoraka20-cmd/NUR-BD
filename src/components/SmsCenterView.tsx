@@ -24,6 +24,7 @@ import {
   getSmsMetrics,
 } from '../utils/smsUtils';
 import { formatMoney, getTodayLocalDateStr } from '../utils/numberWords';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   MessageSquare,
   Send,
@@ -60,14 +61,6 @@ interface SmsCenterViewProps {
 
 type SmsSubTab = 'history' | 'failed_cost' | 'templates' | 'consent' | 'gateway';
 
-const TRIGGER_LABELS: Record<SmsTriggerType, string> = {
-  invoice: 'Invoice (বিল)',
-  payment: 'Payment (জমা)',
-  due_reminder: 'Due (বকেয়া)',
-  bulk: 'Bulk SMS',
-  custom: 'Custom',
-};
-
 export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
   customers,
   smsLogs,
@@ -80,6 +73,23 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
   onUpdateSmsSettings,
   onDeleteSmsLog,
 }) => {
+  const { lang, tr } = useLanguage();
+  const locale = lang === 'en' ? 'en-US' : 'bn-BD';
+  const getTriggerLabel = (trg: SmsTriggerType): string => {
+    switch (trg) {
+      case 'invoice':
+        return tr('Invoice (বিল)', 'Invoice Bill');
+      case 'payment':
+        return tr('Payment (জমা)', 'Payment Receipt');
+      case 'due_reminder':
+        return tr('Due (বকেয়া)', 'Due Reminder');
+      case 'bulk':
+        return 'Bulk SMS';
+      case 'custom':
+      default:
+        return tr('Custom', 'Custom SMS');
+    }
+  };
   const [subTab, setSubTab] = useState<SmsSubTab>('history');
 
   // Gateway Backend Status & Live Balance
@@ -159,7 +169,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
         const subset = smsLogs.filter((l) => l.triggerType === trg);
         return {
           triggerType: trg,
-          label: TRIGGER_LABELS[trg],
+          label: getTriggerLabel(trg),
           count: subset.length,
           sent: subset.filter((l) => l.status === 'SENT' || l.status === 'DELIVERED').length,
           failed: subset.filter((l) => l.status === 'FAILED').length,
@@ -179,7 +189,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
       totalParts,
       byTrigger,
     };
-  }, [smsLogs]);
+  }, [smsLogs, lang]);
 
   const filteredLogs = useMemo(() => {
     const q = historySearch.toLowerCase().trim();
@@ -236,11 +246,11 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
       senderId: draftSettings.senderId.trim() || 'DEMOTILES',
       costPerSms: Math.max(0, Number(draftSettings.costPerSms) || 0),
       duplicateWindowMinutes: Math.max(0, Number(draftSettings.duplicateWindowMinutes) || 0),
-      updatedAt: new Date().toLocaleString('bn-BD'),
+      updatedAt: new Date().toLocaleString(locale),
       updatedBy: currentUser.name,
     };
     onUpdateSmsSettings(updated);
-    setSettingsSavedMsg('গেটওয়ে সেটিংস সফলভাবে সংরক্ষিত ও ক্লাউডে সিঙ্ক হয়েছে!');
+    setSettingsSavedMsg(tr('গেটওয়ে সেটিংস সফলভাবে সংরক্ষিত ও ক্লাউডে সিঙ্ক হয়েছে!', 'Gateway settings saved and synced to cloud!'));
     setTimeout(() => setSettingsSavedMsg(''), 4000);
   };
 
@@ -249,7 +259,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
     const dueAmt = cust ? StorageService.getCustomerBalance(cust.id) : 0;
     onOpenSmsComposer({
       triggerType: log.triggerType,
-      title: `পুনরায় SMS প্রেরণ (Retry #${log.id})`,
+      title: tr(`পুনরায় SMS প্রেরণ (Retry #${log.id})`, `Resend SMS (Retry #${log.id})`),
       recipients: [
         {
           custId: log.custId,
@@ -277,7 +287,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
   const handleSaveTemplate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!tplName.trim() || !tplBody.trim()) {
-      setTplStatusMsg('টেমপ্লেটের নাম এবং মেসেজ টেক্সট লিখুন।');
+      setTplStatusMsg(tr('টেমপ্লেটের নাম এবং মেসেজ টেক্সট লিখুন।', 'Enter template name and message text.'));
       return;
     }
     let nextTemplates: SmsTemplate[];
@@ -300,14 +310,14 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
     const updated: SmsGatewaySettings = {
       ...smsSettings,
       templates: nextTemplates,
-      updatedAt: new Date().toLocaleString('bn-BD'),
+      updatedAt: new Date().toLocaleString(locale),
       updatedBy: currentUser.name,
     };
     onUpdateSmsSettings(updated);
     setEditingTemplateId(null);
     setTplName('');
     setTplBody('');
-    setTplStatusMsg('SMS টেমপ্লেট সংরক্ষিত হয়েছে!');
+    setTplStatusMsg(tr('SMS টেমপ্লেট সংরক্ষিত হয়েছে!', 'SMS template saved!'));
     setTimeout(() => setTplStatusMsg(''), 3500);
   };
 
@@ -315,7 +325,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
     const updated: Customer = {
       ...c,
       smsOptOut: !c.smsOptOut,
-      smsConsentUpdatedAt: new Date().toLocaleString('bn-BD'),
+      smsConsentUpdatedAt: new Date().toLocaleString(locale),
     };
     onSaveCustomer(updated);
   };
@@ -325,7 +335,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
     const updated: Customer = {
       ...c,
       smsConsent: !currentConsent,
-      smsConsentUpdatedAt: new Date().toLocaleString('bn-BD'),
+      smsConsentUpdatedAt: new Date().toLocaleString(locale),
     };
     onSaveCustomer(updated);
   };
@@ -343,10 +353,13 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
             </div>
             <div>
               <h2 className="font-bold text-sm sm:text-base">
-                SMS ম্যানেজমেন্ট ও গেটওয়ে কন্ট্রোল (Central SMS System)
+                {tr('SMS ম্যানেজমেন্ট ও গেটওয়ে কন্ট্রোল (Central SMS System)', 'SMS Management & Gateway Control (Central SMS System)')}
               </h2>
               <p className="text-[11px] text-slate-400">
-                বাংলা/ইংরেজি Unicode SMS, ডেলিভারি রিপোর্ট, ডুপ্লিকেট সুরক্ষা, খরচ ও কাস্টমার Opt-Out ব্যবস্থাপনা
+                {tr(
+                  'বাংলা/ইংরেজি Unicode SMS, ডেলিভারি রিপোর্ট, ডুপ্লিকেট সুরক্ষা, খরচ ও কাস্টমার Opt-Out ব্যবস্থাপনা',
+                  'Bangla/English Unicode SMS, delivery reports, duplicate protection, cost & customer opt-out management'
+                )}
               </p>
             </div>
           </div>
@@ -359,7 +372,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
               className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded font-bold text-emerald-300 flex items-center gap-1.5 cursor-pointer transition"
             >
               <Wallet className="w-3.5 h-3.5" />
-              {isCheckingBalance ? 'চেক হচ্ছে...' : 'ব্যালেন্স চেক (Balance)'}
+              {isCheckingBalance ? tr('চেক হচ্ছে...', 'Checking...') : tr('ব্যালেন্স চেক (Balance)', 'Check Balance')}
             </button>
             <span
               className={`px-2.5 py-1 rounded font-mono font-bold text-[11px] uppercase border ${
@@ -376,25 +389,25 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
         {/* Summary KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-2.5">
-            <span className="text-slate-400 text-[10px] block">সফল / ডেলিভার্ড SMS</span>
-            <span className="font-mono font-bold text-lg text-emerald-400">{analytics.sentCount} টি</span>
+            <span className="text-slate-400 text-[10px] block">{tr('সফল / ডেলিভার্ড SMS', 'Sent / Delivered SMS')}</span>
+            <span className="font-mono font-bold text-lg text-emerald-400">{analytics.sentCount} {tr('টি', '')}</span>
           </div>
           <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-2.5">
-            <span className="text-slate-400 text-[10px] block">ব্যর্থ (Failed)</span>
-            <span className="font-mono font-bold text-lg text-rose-400">{analytics.failedCount} টি</span>
+            <span className="text-slate-400 text-[10px] block">{tr('ব্যর্থ (Failed)', 'Failed')}</span>
+            <span className="font-mono font-bold text-lg text-rose-400">{analytics.failedCount} {tr('টি', '')}</span>
           </div>
           <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-2.5">
-            <span className="text-slate-400 text-[10px] block">ব্লকড (ডুপ্লিকেট / Opt-out)</span>
-            <span className="font-mono font-bold text-lg text-amber-400">{analytics.blockedCount} টি</span>
+            <span className="text-slate-400 text-[10px] block">{tr('ব্লকড (ডুপ্লিকেট / Opt-out)', 'Blocked (Dup / Opt-out)')}</span>
+            <span className="font-mono font-bold text-lg text-amber-400">{analytics.blockedCount} {tr('টি', '')}</span>
           </div>
           <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-2.5">
-            <span className="text-slate-400 text-[10px] block">মোট খরচ (SMS Cost)</span>
+            <span className="text-slate-400 text-[10px] block">{tr('মোট খরচ (SMS Cost)', 'Total SMS Cost')}</span>
             <span className="font-mono font-bold text-lg text-cyan-300">৳ {formatMoney(analytics.totalCost)}</span>
           </div>
           <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-2.5 col-span-2 sm:col-span-1">
-            <span className="text-slate-400 text-[10px] block">গেটওয়ে ব্যালেন্স</span>
+            <span className="text-slate-400 text-[10px] block">{tr('গেটওয়ে ব্যালেন্স', 'Gateway Balance')}</span>
             <span className="font-mono font-bold text-sm text-emerald-300 truncate block mt-0.5">
-              {balanceResult ? balanceResult.balanceText : 'চেক বাটনে চাপুন'}
+              {balanceResult ? balanceResult.balanceText : tr('চেক বাটনে চাপুন', 'Click Check Balance')}
             </span>
           </div>
         </div>
@@ -411,20 +424,20 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
         <div className="bg-white border border-slate-300 rounded-lg p-3 shadow-2xs flex flex-wrap items-center gap-2">
           <span className="font-bold text-slate-800 flex items-center gap-1.5 mr-1">
             <Send className="w-3.5 h-3.5 text-emerald-700" />
-            দ্রুত SMS পাঠান:
+            {tr('দ্রুত SMS পাঠান:', 'Quick Send SMS:')}
           </span>
           <input
             type="text"
             value={quickName}
             onChange={(e) => setQuickName(e.target.value)}
-            placeholder="গ্রাহকের নাম (ঐচ্ছিক)"
+            placeholder={tr('গ্রাহকের নাম (ঐচ্ছিক)', 'Customer name (optional)')}
             className="bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 w-40 text-slate-900"
           />
           <input
             type="text"
             value={quickPhone}
             onChange={(e) => setQuickPhone(e.target.value)}
-            placeholder="মোবাইল নম্বর (017XXXXXXXX)"
+            placeholder={tr('মোবাইল নম্বর (017XXXXXXXX)', 'Mobile number (017XXXXXXXX)')}
             className="bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 w-48 font-mono text-slate-900"
           />
           <button
@@ -433,10 +446,10 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
             onClick={() => {
               onOpenSmsComposer({
                 triggerType: 'custom',
-                title: 'দ্রুত কাস্টম SMS প্রিভিউ ও প্রেরণ',
+                title: tr('দ্রুত কাস্টম SMS প্রিভিউ ও প্রেরণ', 'Quick Custom SMS Preview & Send'),
                 recipients: [
                   {
-                    custName: quickName.trim() || 'সম্মানিত গ্রাহক',
+                    custName: quickName.trim() || tr('সম্মানিত গ্রাহক', 'Valued Customer'),
                     phone: quickPhone.trim(),
                     date: getTodayLocalDateStr(),
                   },
@@ -446,7 +459,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
             className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white rounded font-bold cursor-pointer transition inline-flex items-center gap-1"
           >
             <Send className="w-3.5 h-3.5" />
-            প্রিভিউ ও পাঠান
+            {tr('প্রিভিউ ও পাঠান', 'Preview & Send')}
           </button>
         </div>
       )}
@@ -460,7 +473,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
           }`}
         >
           <History className="w-3.5 h-3.5" />
-          SMS ইতিহাস ও ডেলিভারি ({smsLogs.length})
+          {tr(`SMS ইতিহাস ও ডেলিভারি (${smsLogs.length})`, `SMS History & Delivery (${smsLogs.length})`)}
         </button>
         <button
           onClick={() => setSubTab('failed_cost')}
@@ -469,7 +482,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
           }`}
         >
           <AlertTriangle className="w-3.5 h-3.5" />
-          ব্যর্থ SMS ও খরচ ({failedLogsList.length})
+          {tr(`ব্যর্থ SMS ও খরচ (${failedLogsList.length})`, `Failed SMS & Cost (${failedLogsList.length})`)}
         </button>
         <button
           onClick={() => setSubTab('templates')}
@@ -478,7 +491,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
           }`}
         >
           <FileText className="w-3.5 h-3.5" />
-          SMS টেমপ্লেট ({smsSettings.templates.length})
+          {tr(`SMS টেমপ্লেট (${smsSettings.templates.length})`, `SMS Templates (${smsSettings.templates.length})`)}
         </button>
         <button
           onClick={() => setSubTab('consent')}
@@ -487,7 +500,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
           }`}
         >
           <UserCheck className="w-3.5 h-3.5" />
-          সম্মতি ও Opt-Out ({customers.filter((c) => c.smsOptOut).length})
+          {tr(`সম্মতি ও Opt-Out (${customers.filter((c) => c.smsOptOut).length})`, `Consent & Opt-Out (${customers.filter((c) => c.smsOptOut).length})`)}
         </button>
         <button
           onClick={() => setSubTab('gateway')}
@@ -496,7 +509,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
           }`}
         >
           <Settings className="w-3.5 h-3.5" />
-          গেটওয়ে সেটিংস ও ব্যালেন্স
+          {tr('গেটওয়ে সেটিংস ও ব্যালেন্স', 'Gateway Settings & Balance')}
         </button>
       </div>
 
@@ -516,12 +529,12 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                   }`}
                 >
                   {st === 'all'
-                    ? 'সবগুলো'
+                    ? tr('সবগুলো', 'All')
                     : st === 'success'
-                    ? 'সফল / ডেলিভার্ড'
+                    ? tr('সফল / ডেলিভার্ড', 'Sent / Delivered')
                     : st === 'failed'
-                    ? 'ব্যর্থ (Failed)'
-                    : 'ব্লকড (Dup / Opt-Out)'}
+                    ? tr('ব্যর্থ (Failed)', 'Failed')
+                    : tr('ব্লকড (Dup / Opt-Out)', 'Blocked (Dup / Opt-Out)')}
                 </button>
               ))}
             </div>
@@ -533,7 +546,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                   type="text"
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
-                  placeholder="গ্রাহক, নম্বর, মেসেজ খুঁজুন..."
+                  placeholder={tr('গ্রাহক, নম্বর, মেসেজ খুঁজুন...', 'Search customer, phone, message...')}
                   className="bg-white border border-slate-300 rounded pl-7 pr-2 py-1 text-xs w-48"
                 />
               </div>
@@ -558,7 +571,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                   setHistoryDateTo('');
                   setHistorySearch('');
                 }}
-                title="ফিল্টার রিসেট"
+                title={tr('ফিল্টার রিসেট', 'Reset filters')}
                 className="p-1 bg-white border border-slate-300 rounded text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -571,14 +584,14 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
               <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
                 <tr>
                   <th className="p-2 text-center w-14">ID</th>
-                  <th className="p-2 w-32">তারিখ ও সময়</th>
-                  <th className="p-2 w-40">গ্রাহক ও মোবাইল</th>
-                  <th className="p-2 w-28">ধরণ / রেফ</th>
-                  <th className="p-2">মেসেজ (Unicode/Text)</th>
-                  <th className="p-2 text-center w-24">গেটওয়ে</th>
-                  <th className="p-2 text-right w-24">পার্ট / খরচ</th>
-                  <th className="p-2 text-center w-28">স্ট্যাটাস / DLR</th>
-                  <th className="p-2 text-center w-24">অ্যাকশন</th>
+                  <th className="p-2 w-32">{tr('তারিখ ও সময়', 'Date & Time')}</th>
+                  <th className="p-2 w-40">{tr('গ্রাহক ও মোবাইল', 'Customer & Phone')}</th>
+                  <th className="p-2 w-28">{tr('ধরণ / রেফ', 'Type / Ref')}</th>
+                  <th className="p-2">{tr('মেসেজ (Unicode/Text)', 'Message (Unicode/Text)')}</th>
+                  <th className="p-2 text-center w-24">{tr('গেটওয়ে', 'Gateway')}</th>
+                  <th className="p-2 text-right w-24">{tr('পার্ট / খরচ', 'Parts / Cost')}</th>
+                  <th className="p-2 text-center w-28">{tr('স্ট্যাটাস / DLR', 'Status / DLR')}</th>
+                  <th className="p-2 text-center w-24">{tr('অ্যাকশন', 'Action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -592,7 +605,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     </td>
                     <td className="p-2">
                       <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-700 block w-fit">
-                        {TRIGGER_LABELS[log.triggerType] || log.triggerType}
+                        {getTriggerLabel(log.triggerType)}
                       </span>
                       {log.referenceNo && (
                         <span className="text-[10px] font-mono text-slate-500">#{log.referenceNo}</span>
@@ -638,7 +651,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                             type="button"
                             onClick={() => handleRefreshDelivery(log)}
                             disabled={refreshingLogId === log.id}
-                            title="ডেলিভারি রিপোর্ট রিফ্রেশ করুন"
+                            title={tr('ডেলিভারি রিপোর্ট রিফ্রেশ করুন', 'Refresh delivery report')}
                             className="p-1 text-blue-700 hover:bg-blue-50 rounded cursor-pointer"
                           >
                             <RefreshCw className={`w-3.5 h-3.5 ${refreshingLogId === log.id ? 'animate-spin' : ''}`} />
@@ -648,7 +661,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRetryFailedLog(log)}
-                            title="পুনরায় পাঠান (Retry)"
+                            title={tr('পুনরায় পাঠান (Retry)', 'Retry sending')}
                             className="p-1 text-emerald-700 hover:bg-emerald-50 rounded cursor-pointer"
                           >
                             <Send className="w-3.5 h-3.5" />
@@ -658,7 +671,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onDeleteSmsLog(log.id)}
-                            title="লগ মুছুন (Admin)"
+                            title={tr('লগ মুছুন (Admin)', 'Delete log (Admin)')}
                             className="p-1 text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -671,7 +684,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                 {filteredLogs.length === 0 && (
                   <tr>
                     <td colSpan={9} className="p-8 text-center text-slate-400">
-                      কোনো SMS রেকর্ড পাওয়া যায়নি
+                      {tr('কোনো SMS রেকর্ড পাওয়া যায়নি', 'No SMS records found')}
                     </td>
                   </tr>
                 )}
@@ -688,16 +701,16 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
           <div className="lg:col-span-5 bg-white border border-slate-300 rounded-lg overflow-hidden shadow-2xs">
             <div className="bg-slate-800 text-white px-3 py-2 font-bold flex items-center gap-1.5">
               <DollarSign className="w-4 h-4 text-emerald-400" />
-              খরচের হিসাব (SMS Cost Breakdown)
+              {tr('খরচের হিসাব (SMS Cost Breakdown)', 'SMS Cost Breakdown')}
             </div>
             <table className="w-full text-xs text-left border-collapse">
               <thead className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold">
                 <tr>
-                  <th className="p-2">উৎস (Trigger)</th>
-                  <th className="p-2 text-center">সফল</th>
-                  <th className="p-2 text-center">ব্যর্থ</th>
-                  <th className="p-2 text-center">পার্ট</th>
-                  <th className="p-2 text-right">মোট খরচ (৳)</th>
+                  <th className="p-2">{tr('উৎস (Trigger)', 'Trigger')}</th>
+                  <th className="p-2 text-center">{tr('সফল', 'Sent')}</th>
+                  <th className="p-2 text-center">{tr('ব্যর্থ', 'Failed')}</th>
+                  <th className="p-2 text-center">{tr('পার্ট', 'Parts')}</th>
+                  <th className="p-2 text-right">{tr('মোট খরচ (৳)', 'Total Cost (৳)')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -713,7 +726,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                   </tr>
                 ))}
                 <tr className="bg-slate-100 font-bold border-t border-slate-300">
-                  <td className="p-2">সর্বমোট =</td>
+                  <td className="p-2">{tr('সর্বমোট =', 'Grand Total =')}</td>
                   <td className="p-2 text-center font-mono text-emerald-800">{analytics.sentCount}</td>
                   <td className="p-2 text-center font-mono text-rose-800">{analytics.failedCount}</td>
                   <td className="p-2 text-center font-mono">{analytics.totalParts}</td>
@@ -730,9 +743,11 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
             <div className="bg-rose-800 text-white px-3 py-2 font-bold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-amber-300" />
-                ব্যর্থ ও ব্লক হওয়া SMS ({failedLogsList.length} টি)
+                {tr(`ব্যর্থ ও ব্লক হওয়া SMS (${failedLogsList.length} টি)`, `Failed & Blocked SMS (${failedLogsList.length})`)}
               </span>
-              <span className="text-[10px] text-rose-200">Retry বাটনে ক্লিক করে পুনরায় পাঠাতে পারবেন</span>
+              <span className="text-[10px] text-rose-200">
+                {tr('Retry বাটনে ক্লিক করে পুনরায় পাঠাতে পারবেন', 'Click Retry to resend')}
+              </span>
             </div>
             <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100">
               {failedLogsList.map((log) => (
@@ -748,7 +763,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     </div>
                     <p className="text-slate-700 text-[11px] truncate">{log.message}</p>
                     <p className="text-rose-700 text-[11px] font-semibold">
-                      কারণ: {log.error || 'অজানা ত্রুটি'}
+                      {tr('কারণ:', 'Reason:')} {log.error || tr('অজানা ত্রুটি', 'Unknown error')}
                     </p>
                   </div>
                   {canSendSms && (
@@ -758,14 +773,14 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                       className="shrink-0 px-2.5 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold text-[11px] cursor-pointer inline-flex items-center gap-1"
                     >
                       <Send className="w-3 h-3" />
-                      Retry
+                      {tr('পুনরায় পাঠান', 'Retry')}
                     </button>
                   )}
                 </div>
               ))}
               {failedLogsList.length === 0 && (
                 <div className="p-8 text-center text-slate-400">
-                  কোনো ব্যর্থ বা ব্লক হওয়া SMS নেই!
+                  {tr('কোনো ব্যর্থ বা ব্লক হওয়া SMS নেই!', 'No failed or blocked SMS!')}
                 </div>
               )}
             </div>
@@ -780,7 +795,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-bold text-slate-800 flex items-center gap-1.5">
                 <FileText className="w-4 h-4 text-emerald-700" />
-                {editingTemplateId ? 'টেমপ্লেট সম্পাদনা' : 'নতুন SMS টেমপ্লেট তৈরি'}
+                {editingTemplateId ? tr('টেমপ্লেট সম্পাদনা', 'Edit Template') : tr('নতুন SMS টেমপ্লেট তৈরি', 'Create SMS Template')}
               </h3>
               {editingTemplateId && (
                 <button
@@ -792,7 +807,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                   }}
                   className="text-slate-500 hover:text-slate-800 cursor-pointer"
                 >
-                  বাতিল
+                  {tr('বাতিল', 'Cancel')}
                 </button>
               )}
             </div>
@@ -800,49 +815,49 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
             {!canManageSettings ? (
               <div className="p-3 bg-amber-50 border border-amber-200 rounded text-amber-800 flex items-center gap-2">
                 <Lock className="w-4 h-4 shrink-0" />
-                <span>টেমপ্লেট পরিবর্তন করার অনুমতি শুধুমাত্র এডমিনের।</span>
+                <span>{tr('টেমপ্লেট পরিবর্তন করার অনুমতি শুধুমাত্র এডমিনের।', 'Only Admin can modify templates.')}</span>
               </div>
             ) : (
               <form onSubmit={handleSaveTemplate} className="space-y-3">
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">টেমপ্লেটের নাম:</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('টেমপ্লেটের নাম:', 'Template Name:')}</label>
                   <input
                     type="text"
                     value={tplName}
                     onChange={(e) => setTplName(e.target.value)}
-                    placeholder="যেমন: নতুন ইনভয়েস মেসেজ"
+                    placeholder={tr('যেমন: নতুন ইনভয়েস মেসেজ', 'e.g. New Invoice Message')}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-slate-900"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">ধরণ (Trigger):</label>
+                    <label className="block text-slate-700 font-bold mb-1">{tr('ধরণ (Trigger):', 'Trigger Type:')}</label>
                     <select
                       value={tplTrigger}
                       onChange={(e) => setTplTrigger(e.target.value as SmsTriggerType)}
                       className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1.5"
                     >
-                      <option value="invoice">Invoice (বিল)</option>
-                      <option value="payment">Payment (জমা)</option>
-                      <option value="due_reminder">Due Reminder (বকেয়া)</option>
+                      <option value="invoice">{tr('Invoice (বিল)', 'Invoice (Bill)')}</option>
+                      <option value="payment">{tr('Payment (জমা)', 'Payment (Receipt)')}</option>
+                      <option value="due_reminder">{tr('Due Reminder (বকেয়া)', 'Due Reminder')}</option>
                       <option value="bulk">Bulk SMS</option>
                       <option value="custom">Custom</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">ভাষা (Language):</label>
+                    <label className="block text-slate-700 font-bold mb-1">{tr('ভাষা (Language):', 'Language:')}</label>
                     <select
                       value={tplLang}
                       onChange={(e) => setTplLang(e.target.value as 'bn' | 'en')}
                       className="w-full bg-slate-50 border border-slate-300 rounded px-2 py-1.5"
                     >
-                      <option value="bn">বাংলা (Unicode)</option>
+                      <option value="bn">{tr('বাংলা (Unicode)', 'Bangla (Unicode)')}</option>
                       <option value="en">English</option>
                     </select>
                   </div>
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">ভেরিয়েবল টোকেন যোগ করুন:</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('ভেরিয়েবল টোকেন যোগ করুন:', 'Insert Variable Tokens:')}</label>
                   <div className="flex flex-wrap gap-1 mb-1.5">
                     {SMS_TEMPLATE_PLACEHOLDERS.map((ph) => (
                       <button
@@ -859,11 +874,11 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     rows={4}
                     value={tplBody}
                     onChange={(e) => setTplBody(e.target.value)}
-                    placeholder="টেমপ্লেট টেক্সট লিখুন..."
+                    placeholder={tr('টেমপ্লেট টেক্সট লিখুন...', 'Enter template text...')}
                     className="w-full bg-white border border-slate-300 rounded p-2 text-slate-900"
                   />
                   <div className="text-[10px] font-mono text-slate-500 mt-1">
-                    {metricsPreview.encodingLabel} | {metricsPreview.charCount} অক্ষর | {metricsPreview.parts} পার্ট
+                    {metricsPreview.encodingLabel} | {metricsPreview.charCount} {tr('অক্ষর', 'chars')} | {metricsPreview.parts} {tr('পার্ট', 'parts')}
                   </div>
                 </div>
 
@@ -879,7 +894,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     className="flex-1 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer inline-flex items-center justify-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    {editingTemplateId ? 'আপডেট করুন' : 'টেমপ্লেট সংরক্ষণ'}
+                    {editingTemplateId ? tr('আপডেট করুন', 'Update') : tr('টেমপ্লেট সংরক্ষণ', 'Save Template')}
                   </button>
                   <button
                     type="button"
@@ -888,11 +903,11 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                         ...smsSettings,
                         templates: DEFAULT_SMS_TEMPLATES,
                       });
-                      setTplStatusMsg('ডিফল্ট টেমপ্লেট রিস্টোর করা হয়েছে।');
+                      setTplStatusMsg(tr('ডিফল্ট টেমপ্লেট রিস্টোর করা হয়েছে।', 'Default templates restored.'));
                     }}
                     className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer"
                   >
-                    ডিফল্ট
+                    {tr('ডিফল্ট', 'Default')}
                   </button>
                 </div>
               </form>
@@ -901,7 +916,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
 
           <div className="lg:col-span-7 bg-white border border-slate-300 rounded-lg overflow-hidden shadow-2xs">
             <div className="bg-slate-800 text-white px-3 py-2 font-bold">
-              সংরক্ষিত SMS টেমপ্লেটসমূহ ({smsSettings.templates.length})
+              {tr(`সংরক্ষিত SMS টেমপ্লেটসমূহ (${smsSettings.templates.length})`, `Saved SMS Templates (${smsSettings.templates.length})`)}
             </div>
             <div className="divide-y divide-slate-200 max-h-[440px] overflow-y-auto">
               {smsSettings.templates.map((t) => (
@@ -910,7 +925,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900">{t.name}</span>
                       <span className="px-1.5 py-0.2 bg-slate-100 border border-slate-300 rounded text-[10px] font-mono">
-                        {TRIGGER_LABELS[t.triggerType]}
+                        {getTriggerLabel(t.triggerType)}
                       </span>
                       <span className="px-1.5 py-0.2 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded text-[10px] font-mono uppercase">
                         {t.language}
@@ -931,7 +946,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                         }}
                         className="px-2 py-1 bg-slate-100 hover:bg-amber-50 border border-slate-300 rounded text-[11px] font-semibold cursor-pointer"
                       >
-                        Edit
+                        {tr('সম্পাদনা', 'Edit')}
                       </button>
                       {smsSettings.templates.length > 1 && (
                         <button
@@ -962,10 +977,13 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
           <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-bold text-slate-800">
-                গ্রাহকের SMS সম্মতি ও Opt-Out ব্যবস্থাপনা (Consent Management)
+                {tr('গ্রাহকের SMS সম্মতি ও Opt-Out ব্যবস্থাপনা (Consent Management)', 'Customer SMS Consent & Opt-Out Management')}
               </h3>
               <p className="text-[11px] text-slate-500">
-                কোনো গ্রাহক SMS নিতে না চাইলে Opt-Out অন করুন — সিস্টেম ওই গ্রাহককে কোনো SMS পাঠাবে না।
+                {tr(
+                  'কোনো গ্রাহক SMS নিতে না চাইলে Opt-Out অন করুন — সিস্টেম ওই গ্রাহককে কোনো SMS পাঠাবে না।',
+                  'Enable Opt-Out if a customer does not wish to receive SMS — the system will block all SMS to them.'
+                )}
               </p>
             </div>
             <div className="relative">
@@ -974,7 +992,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                 type="text"
                 value={consentSearch}
                 onChange={(e) => setConsentSearch(e.target.value)}
-                placeholder="গ্রাহকের নাম বা নম্বর..."
+                placeholder={tr('গ্রাহকের নাম বা নম্বর...', 'Customer name or phone...')}
                 className="bg-white border border-slate-300 rounded pl-7 pr-2 py-1 text-xs w-56"
               />
             </div>
@@ -985,11 +1003,11 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
               <thead className="bg-slate-100 border-b border-slate-300 font-bold text-slate-700 sticky top-0">
                 <tr>
                   <th className="p-2 text-center w-20">ID</th>
-                  <th className="p-2">গ্রাহকের নাম</th>
-                  <th className="p-2 w-36">মোবাইল</th>
-                  <th className="p-2 text-center w-36">সম্মতি (Consent)</th>
-                  <th className="p-2 text-center w-36">Opt-Out (SMS বন্ধ)</th>
-                  <th className="p-2 w-40">সর্বশেষ আপডেট</th>
+                  <th className="p-2">{tr('গ্রাহকের নাম', 'Customer Name')}</th>
+                  <th className="p-2 w-36">{tr('মোবাইল', 'Mobile')}</th>
+                  <th className="p-2 text-center w-36">{tr('সম্মতি (Consent)', 'Consent')}</th>
+                  <th className="p-2 text-center w-36">{tr('Opt-Out (SMS বন্ধ)', 'Opt-Out (Block)')}</th>
+                  <th className="p-2 w-40">{tr('সর্বশেষ আপডেট', 'Last Updated')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1011,7 +1029,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                               : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
                           }`}
                         >
-                          {hasConsent ? 'সম্মতি আছে' : 'সম্মতি নেই'}
+                          {hasConsent ? tr('সম্মতি আছে', 'Consented') : tr('সম্মতি নেই', 'No Consent')}
                         </button>
                       </td>
                       <td className="p-2 text-center">
@@ -1024,11 +1042,11 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                               : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'
                           }`}
                         >
-                          {isOptOut ? 'Opt-Out (বন্ধ)' : 'সক্রিয় (Active)'}
+                          {isOptOut ? tr('Opt-Out (বন্ধ)', 'Opt-Out (Blocked)') : tr('সক্রিয় (Active)', 'Active')}
                         </button>
                       </td>
                       <td className="p-2 text-[11px] text-slate-500">
-                        {c.smsConsentUpdatedAt || 'ডিফল্ট'}
+                        {c.smsConsentUpdatedAt || tr('ডিফল্ট', 'Default')}
                       </td>
                     </tr>
                   );
@@ -1046,7 +1064,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-bold text-sm text-slate-800 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                Central SMS Gateway ও নিরাপত্তা সেটিংস
+                {tr('Central SMS Gateway ও নিরাপত্তা সেটিংস', 'Central SMS Gateway & Security Settings')}
               </h3>
               <button
                 type="button"
@@ -1061,21 +1079,26 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                 }`}
               >
                 <Power className="w-3.5 h-3.5" />
-                {draftSettings.smsEnabled ? 'SMS চালু আছে (ON)' : 'SMS বন্ধ (OFF)'}
+                {draftSettings.smsEnabled ? tr('SMS চালু আছে (ON)', 'SMS ON') : tr('SMS বন্ধ (OFF)', 'SMS OFF')}
               </button>
             </div>
 
             {!canManageSettings && (
               <div className="p-3 bg-amber-50 border border-amber-300 rounded text-amber-900 flex items-center gap-2 font-semibold">
                 <Lock className="w-4 h-4 shrink-0" />
-                <span>গেটওয়ে সেটিংস পরিবর্তন শুধুমাত্র এডমিন বা অনুমোদিত ইউজারের জন্য।</span>
+                <span>
+                  {tr(
+                    'গেটওয়ে সেটিংস পরিবর্তন শুধুমাত্র এডমিন বা অনুমোদিত ইউজারের জন্য।',
+                    'Gateway settings can only be changed by Admin or authorized users.'
+                  )}
+                </span>
               </div>
             )}
 
             <form onSubmit={handleSaveGatewaySettings} className="space-y-3">
               <div>
                 <label className="block text-slate-700 font-bold mb-1">
-                  সক্রিয় SMS গেটওয়ে প্রোভাইডার (Switch Provider Anytime):
+                  {tr('সক্রিয় SMS গেটওয়ে প্রোভাইডার (Switch Provider Anytime):', 'Active SMS Gateway Provider (Switch Anytime):')}
                 </label>
                 <select
                   disabled={!canManageSettings}
@@ -1089,20 +1112,23 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                   className="w-full bg-white border border-slate-300 rounded px-2.5 py-2 font-bold text-slate-900 disabled:bg-slate-100"
                 >
                   {(gatewayStatus?.providers || [
-                    { id: 'sandbox', name: 'Sandbox Test Gateway (সিমুলেশন)', configured: true },
-                    { id: 'bulksmsbd', name: 'BulkSMSBD (বাংলাদেশ)', configured: false },
-                    { id: 'greenweb', name: 'GreenWeb BD SMS (গ্রিনওয়েব)', configured: false },
-                    { id: 'sslwireless', name: 'SSL Wireless (এসএসএল ওয়্যারলেস)', configured: false },
+                    { id: 'sandbox', name: 'Sandbox Test Gateway (Simulation)', configured: true },
+                    { id: 'bulksmsbd', name: 'BulkSMSBD (Bangladesh)', configured: false },
+                    { id: 'greenweb', name: 'GreenWeb BD SMS', configured: false },
+                    { id: 'sslwireless', name: 'SSL Wireless', configured: false },
                     { id: 'twilio', name: 'Twilio SMS (International)', configured: false },
                     { id: 'custom_webhook', name: 'Custom REST API Gateway (.env)', configured: false },
                   ]).map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} — {p.configured ? 'Ready' : '.env Key প্রয়োজন'}
+                      {p.name} — {p.configured ? 'Ready' : tr('.env Key প্রয়োজন', 'Needs .env Key')}
                     </option>
                   ))}
                 </select>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  ভবিষ্যতে প্রোভাইডার পরিবর্তন করলে শুধু এখান থেকে নতুন প্রোভাইডার সিলেক্ট ও সার্ভারের Environment Variable আপডেট করলেই হবে — অ্যাপের বাকি কোড পরিবর্তন করতে হবে না।
+                  {tr(
+                    'ভবিষ্যতে প্রোভাইডার পরিবর্তন করলে শুধু এখান থেকে নতুন প্রোভাইডার সিলেক্ট ও সার্ভারের Environment Variable আপডেট করলেই হবে — অ্যাপের বাকি কোড পরিবর্তন করতে হবে না।',
+                    'To switch providers in the future, simply select the new provider here and update the server Environment Variables — no code changes required.'
+                  )}
                 </p>
               </div>
 
@@ -1120,7 +1146,9 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">প্রতি SMS খরচ (৳ Rate):</label>
+                  <label className="block text-slate-700 font-bold mb-1">
+                    {tr('প্রতি SMS খরচ (৳ Rate):', 'Cost Per SMS (৳ Rate):')}
+                  </label>
                   <input
                     type="number"
                     step="0.01"
@@ -1137,7 +1165,9 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">ডুপ্লিকেট বিরতি (মিনিট):</label>
+                  <label className="block text-slate-700 font-bold mb-1">
+                    {tr('ডুপ্লিকেট বিরতি (মিনিট):', 'Duplicate Window (Mins):')}
+                  </label>
                   <input
                     type="number"
                     min="0"
@@ -1214,7 +1244,12 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     }
                     className="w-4 h-4 accent-emerald-700"
                   />
-                  <span>SMS পাঠানোর আগে গ্রাহকের অনুমোদন/সম্মতি (Consent) বাধ্যতামূলক করুন</span>
+                  <span>
+                    {tr(
+                      'SMS পাঠানোর আগে গ্রাহকের অনুমোদন/সম্মতি (Consent) বাধ্যতামূলক করুন',
+                      'Require customer consent before sending SMS'
+                    )}
+                  </span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-800">
@@ -1227,7 +1262,12 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     }
                     className="w-4 h-4 accent-emerald-700"
                   />
-                  <span>প্রতিটি SMS-এর শেষে Opt-out নির্দেশনা ("[SMS বন্ধ করতে STOP জানান]") যুক্ত করুন</span>
+                  <span>
+                    {tr(
+                      'প্রতিটি SMS-এর শেষে Opt-out নির্দেশনা ("[SMS বন্ধ করতে STOP জানান]") যুক্ত করুন',
+                      'Append Opt-Out instructions ("[Reply STOP to unsubscribe]") to each SMS'
+                    )}
+                  </span>
                 </label>
               </div>
 
@@ -1244,7 +1284,7 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     type="submit"
                     className="px-5 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer transition"
                   >
-                    সেটিংস সংরক্ষণ ও সিঙ্ক করুন
+                    {tr('সেটিংস সংরক্ষণ ও সিঙ্ক করুন', 'Save & Sync Settings')}
                   </button>
                   <button
                     type="button"
@@ -1253,7 +1293,9 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
                     className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded font-bold cursor-pointer transition inline-flex items-center gap-1.5"
                   >
                     <Wallet className="w-3.5 h-3.5" />
-                    {isCheckingBalance ? 'চেক হচ্ছে...' : 'নির্বাচিত গেটওয়ে ব্যালেন্স চেক'}
+                    {isCheckingBalance
+                      ? tr('চেক হচ্ছে...', 'Checking...')
+                      : tr('নির্বাচিত গেটওয়ে ব্যালেন্স চেক', 'Check Selected Gateway Balance')}
                   </button>
                 </div>
               )}
@@ -1263,18 +1305,25 @@ export const SmsCenterView: React.FC<SmsCenterViewProps> = ({
           {/* Environment Variable & Provider Readiness Card */}
           <div className="lg:col-span-5 bg-white border border-slate-300 rounded-lg p-4 shadow-2xs space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-              <h4 className="font-bold text-slate-800">সার্ভার Environment ও প্রোভাইডার স্ট্যাটাস</h4>
+              <h4 className="font-bold text-slate-800">
+                {tr('সার্ভার Environment ও প্রোভাইডার স্ট্যাটাস', 'Server Environment & Provider Status')}
+              </h4>
               <button
                 type="button"
                 onClick={loadGatewayStatus}
                 className="p-1 text-slate-600 hover:text-slate-900 border border-slate-300 rounded cursor-pointer"
-                title="রিফ্রেশ"
+                title={tr('রিফ্রেশ', 'Refresh')}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed">
-              নিরাপত্তার স্বার্থে সকল SMS API Key শুধুমাত্র ব্যাকএন্ড সার্ভারের Environment Variable (<code>.env</code>)-এ সংরক্ষিত থাকে এবং ব্রাউজারে কখনোই প্রকাশ করা হয় না।
+              {tr(
+                'নিরাপত্তার স্বার্থে সকল SMS API Key শুধুমাত্র ব্যাকএন্ড সার্ভারের Environment Variable (',
+                'For security, all SMS API Keys are stored only in backend server Environment Variables ('
+              )}
+              <code>.env</code>
+              {tr(')-এ সংরক্ষিত থাকে এবং ব্রাউজারে কখনোই প্রকাশ করা হয় না।', ') and never exposed to the browser.')}
             </p>
             <div className="space-y-2 max-h-[320px] overflow-y-auto">
               {(gatewayStatus?.providers || []).map((p) => (

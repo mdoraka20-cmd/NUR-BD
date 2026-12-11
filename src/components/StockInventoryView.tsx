@@ -35,6 +35,7 @@ import {
   MinusCircle,
 } from 'lucide-react';
 import { ProductSearchSelect } from './ProductSearchSelect';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface StockInventoryViewProps {
   products: Product[];
@@ -68,6 +69,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
   onDeleteDeliveryChallan,
   onRequireAdminAuth,
 }) => {
+  const { tr } = useLanguage();
   const [subTab, setSubTab] = useState<
     'overview' | 'stock_in' | 'stock_out' | 'pending_challan' | 'challan_history' | 'product_history'
   >('pending_challan');
@@ -176,7 +178,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
     }
     setDeleteChallanTarget(null);
     onStockUpdated();
-    showMsg(`পেন্ডিং চালান #${inv.no} সফলভাবে মুছে ফেলা হয়েছে!`);
+    showMsg(tr(`পেন্ডিং চালান #${inv.no} সফলভাবে মুছে ফেলা হয়েছে!`, `Pending challan #${inv.no} deleted successfully!`));
   };
 
   const handleDeletePendingChallanClick = (inv: Invoice) => {
@@ -184,9 +186,9 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       setDeleteChallanTarget(inv);
     } else if (onRequireAdminAuth) {
       onRequireAdminAuth(
-        `পেন্ডিং চালান #${inv.no} মুছে ফেলা`,
+        tr(`পেন্ডিং চালান #${inv.no} মুছে ফেলা`, `Delete Pending Challan #${inv.no}`),
         () => executeDeletePendingChallan(inv),
-        `গ্রাহক: ${inv.custName} | তারিখ: ${inv.date?.slice(0, 10)}`
+        tr(`গ্রাহক: ${inv.custName} | তারিখ: ${inv.date?.slice(0, 10)}`, `Customer: ${inv.custName} | Date: ${inv.date?.slice(0, 10)}`)
       );
     }
   };
@@ -199,7 +201,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       onStockUpdated();
     }
     setDeleteDeliveryHistoryTarget(null);
-    showMsg(`ডেলিভারি চালান ${ch.challanNo} মুছে ফেলা হয়েছে এবং স্টক সমন্বয় করা হয়েছে!`);
+    showMsg(tr(`ডেলিভারি চালান ${ch.challanNo} মুছে ফেলা হয়েছে এবং স্টক সমন্বয় করা হয়েছে!`, `Delivery challan ${ch.challanNo} deleted and stock adjusted!`));
   };
 
   const handleDeleteDeliveryHistoryClick = (ch: DeliveryChallan) => {
@@ -207,9 +209,9 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       setDeleteDeliveryHistoryTarget(ch);
     } else if (onRequireAdminAuth) {
       onRequireAdminAuth(
-        `ডেলিভারি চালান ${ch.challanNo} মুছে ফেলা`,
+        tr(`ডেলিভারি চালান ${ch.challanNo} মুছে ফেলা`, `Delete Delivery Challan ${ch.challanNo}`),
         () => executeDeleteDeliveryHistory(ch),
-        `ইনভয়েস #${ch.invoiceNo} | গ্রাহক: ${ch.custName}`
+        tr(`ইনভয়েস #${ch.invoiceNo} | গ্রাহক: ${ch.custName}`, `Invoice #${ch.invoiceNo} | Customer: ${ch.custName}`)
       );
     }
   };
@@ -242,13 +244,13 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
   const handleAddStockInItem = () => {
     const prod = products.find((pr) => pr.id === Number(inProdId));
     if (!prod) {
-      showErrorMsg('পণ্য নির্বাচন করুন।');
+      showErrorMsg(tr('পণ্য নির্বাচন করুন।', 'Please select a product.'));
       return;
     }
     const b = parseNum(inBox);
     const pc = parseNum(inPiece);
     if (b <= 0 && pc <= 0) {
-      showErrorMsg('বক্স বা পিস সংখ্যা দিন।');
+      showErrorMsg(tr('বক্স বা পিস সংখ্যা দিন।', 'Enter Box or Piece quantity.'));
       return;
     }
 
@@ -276,15 +278,15 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
   const handleSaveStockIn = () => {
     if (!canStockIn) {
-      showErrorMsg('এডমিন কর্তৃক স্টাফদের স্টক ইন এন্ট্রি করার পারমিশন বন্ধ রাখা হয়েছে।');
+      showErrorMsg(tr('এডমিন কর্তৃক স্টাফদের স্টক ইন এন্ট্রি করার পারমিশন বন্ধ রাখা হয়েছে।', 'Stock In permission for staff is disabled by Admin.'));
       return;
     }
     if (!vendorName.trim()) {
-      showErrorMsg('ভেন্ডর / সরবরাহকারীর নাম দিন।');
+      showErrorMsg(tr('ভেন্ডর / সরবরাহকারীর নাম দিন।', 'Enter vendor / supplier name.'));
       return;
     }
     if (stockInItems.length === 0) {
-      showErrorMsg('কমপক্ষে একটি পণ্য স্টক ইন তালিকায় যোগ করুন।');
+      showErrorMsg(tr('কমপক্ষে একটি পণ্য স্টক ইন তালিকায় যোগ করুন।', 'Add at least one product to Stock In list.'));
       return;
     }
 
@@ -303,7 +305,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
     FirestoreSyncService.syncAddStockInRecord(record).catch(console.error);
     onStockUpdated();
-    showMsg(`স্টক ইন রেকর্ড #${record.id} সফলভাবে সংরক্ষিত হয়েছে!`);
+    showMsg(tr(`স্টক ইন রেকর্ড #${record.id} সফলভাবে সংরক্ষিত হয়েছে!`, `Stock In record #${record.id} saved successfully!`));
 
     // Reset stock in form
     setVendorName('');
@@ -345,23 +347,23 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
     setManualOutError('');
     const prod = products.find((pr) => pr.id === Number(outProdId));
     if (!prod) {
-      setManualOutError('তালিকা থেকে সঠিক পণ্য নির্বাচন করুন।');
+      setManualOutError(tr('তালিকা থেকে সঠিক পণ্য নির্বাচন করুন।', 'Select a valid product from the list.'));
       return;
     }
     if (manualOutItems.some((it) => it.productId === prod.id)) {
-      setManualOutError(`"${prod.name}" ইতিমধ্যে ম্যানুয়াল স্টক আউট তালিকায় যোগ করা আছে।`);
+      setManualOutError(tr(`"${prod.name}" ইতিমধ্যে ম্যানুয়াল স্টক আউট তালিকায় যোগ করা আছে।`, `"${prod.name}" is already added to the manual stock out list.`));
       return;
     }
     const b = parseNum(outBox);
     const pc = parseNum(outPiece);
     if (b <= 0 && pc <= 0) {
-      setManualOutError('বক্স বা পিস সংখ্যা দিন।');
+      setManualOutError(tr('বক্স বা পিস সংখ্যা দিন।', 'Enter Box or Piece quantity.'));
       return;
     }
 
     const avail = StorageService.getAvailableProductStock(prod);
     if (!avail.hasStock) {
-      setManualOutError(`পণ্য "${prod.name}" বর্তমানে স্টকে নেই (০ স্টক) — স্টক আউট করা যাবে না।`);
+      setManualOutError(tr(`পণ্য "${prod.name}" বর্তমানে স্টকে নেই (০ স্টক) — স্টক আউট করা যাবে না।`, `Product "${prod.name}" is out of stock (0 stock) — cannot stock out.`));
       return;
     }
 
@@ -369,13 +371,19 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       const reqPcs = b * prod.qtyPack + pc;
       if (reqPcs > avail.totalPieces) {
         setManualOutError(
-          `পণ্য "${prod.name}" এর বর্তমান স্টক আছে ${avail.stockBox} বক্স ${avail.stockPiece} পিস। এর চেয়ে বেশি স্টক আউট করা যাবে না।`
+          tr(
+            `পণ্য "${prod.name}" এর বর্তমান স্টক আছে ${avail.stockBox} বক্স ${avail.stockPiece} পিস। এর চেয়ে বেশি স্টক আউট করা যাবে না।`,
+            `Product "${prod.name}" currently has ${avail.stockBox} Box ${avail.stockPiece} Pcs in stock. Cannot exceed stock.`
+          )
         );
         return;
       }
     } else if (b > avail.stockBox || pc > avail.stockPiece) {
       setManualOutError(
-        `পণ্য "${prod.name}" এর বর্তমান স্টক আছে ${avail.stockBox} বক্স ${avail.stockPiece} পিস। এর চেয়ে বেশি স্টক আউট করা যাবে না।`
+        tr(
+          `পণ্য "${prod.name}" এর বর্তমান স্টক আছে ${avail.stockBox} বক্স ${avail.stockPiece} পিস। এর চেয়ে বেশি স্টক আউট করা যাবে না।`,
+          `Product "${prod.name}" currently has ${avail.stockBox} Box ${avail.stockPiece} Pcs in stock. Cannot exceed stock.`
+        )
       );
       return;
     }
@@ -401,16 +409,16 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
   const handleSaveManualStockOut = () => {
     setManualOutError('');
     if (!canDispatch) {
-      setManualOutError('এডমিন কর্তৃক স্টাফদের স্টক আউট / ডেলিভারি পারমিশন বন্ধ রাখা হয়েছে।');
+      setManualOutError(tr('এডমিন কর্তৃক স্টাফদের স্টক আউট / ডেলিভারি পারমিশন বন্ধ রাখা হয়েছে।', 'Stock out / delivery permission for staff is disabled by Admin.'));
       return;
     }
     const trimmedRef = manualRefInput.trim();
     if (!trimmedRef) {
-      setManualOutError('ম্যানুয়াল নম্বর / স্লিপ নম্বর দিন (যেমন: M-101 বা 501)।');
+      setManualOutError(tr('ম্যানুয়াল নম্বর / স্লিপ নম্বর দিন (যেমন: M-101 বা 501)।', 'Enter manual / slip number (e.g. M-101 or 501).'));
       return;
     }
     if (manualOutItems.length === 0) {
-      setManualOutError('কমপক্ষে একটি পণ্য ম্যানুয়াল স্টক আউট তালিকায় যোগ করুন।');
+      setManualOutError(tr('কমপক্ষে একটি পণ্য ম্যানুয়াল স্টক আউট তালিকায় যোগ করুন।', 'Add at least one product to the manual stock out list.'));
       return;
     }
 
@@ -419,20 +427,26 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       const prod = products.find((p) => p.id === it.productId);
       const avail = StorageService.getAvailableProductStock(prod);
       if (!prod || !avail.hasStock) {
-        setManualOutError(`পণ্য "${it.name}" বর্তমানে স্টকে নেই।`);
+        setManualOutError(tr(`পণ্য "${it.name}" বর্তমানে স্টকে নেই।`, `Product "${it.name}" is currently out of stock.`));
         return;
       }
       if (prod.isTile && (prod.qtyPack || 0) > 0) {
         const reqPcs = it.box * prod.qtyPack + it.piece;
         if (reqPcs > avail.totalPieces) {
           setManualOutError(
-            `পণ্য "${it.name}" এর বর্তমান স্টক (${avail.stockBox}B / ${avail.stockPiece}P) পর্যাপ্ত নয়।`
+            tr(
+              `পণ্য "${it.name}" এর বর্তমান স্টক (${avail.stockBox}B / ${avail.stockPiece}P) পর্যাপ্ত নয়।`,
+              `Current stock (${avail.stockBox}B / ${avail.stockPiece}P) of "${it.name}" is insufficient.`
+            )
           );
           return;
         }
       } else if (it.box > avail.stockBox || it.piece > avail.stockPiece) {
         setManualOutError(
-          `পণ্য "${it.name}" এর বর্তমান স্টক (${avail.stockBox}B / ${avail.stockPiece}P) পর্যাপ্ত নয়।`
+          tr(
+            `পণ্য "${it.name}" এর বর্তমান স্টক (${avail.stockBox}B / ${avail.stockPiece}P) পর্যাপ্ত নয়।`,
+            `Current stock (${avail.stockBox}B / ${avail.stockPiece}P) of "${it.name}" is insufficient.`
+          )
         );
         return;
       }
@@ -447,20 +461,20 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       manualRefNo: trimmedRef,
       invoiceNo: 0,
       custId: 0,
-      custName: manualOutRecipient.trim() || 'ম্যানুয়াল স্টক আউট',
+      custName: manualOutRecipient.trim() || tr('ম্যানুয়াল স্টক আউট', 'Manual Stock Out'),
       address: '',
       phone: '',
       deal: '',
       date: `${manualOutDate} ${getNowLocalTimeStr()}`,
-      vehicleNo: 'ম্যানুয়াল স্টক আউট',
+      vehicleNo: tr('ম্যানুয়াল স্টক আউট', 'Manual Stock Out'),
       note: manualOutNote.trim(),
-      dispatchedBy: StorageService.getCurrentUser().name,
+      dispatchedBy: currentUser?.name || StorageService.getCurrentUser().name,
       items: manualOutItems,
     };
 
     FirestoreSyncService.syncAddDeliveryChallan(manualChallan).catch(console.error);
     onStockUpdated();
-    showMsg(`ম্যানুয়াল স্টক আউট #${trimmedRef} সফলভাবে সম্পন্ন ও স্টক মাইনাস হয়েছে!`);
+    showMsg(tr(`ম্যানুয়াল স্টক আউট #${trimmedRef} সফলভাবে সম্পন্ন ও স্টক মাইনাস হয়েছে!`, `Manual stock out #${trimmedRef} completed & stock deducted!`));
 
     // Reset manual form
     setManualRefInput(`M-${StorageService.nextDeliveryChallanId()}`);
@@ -478,7 +492,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
   // ================= Split & Full Delivery Handlers (Live Stock Validated) =================
   const openDeliveryModal = (inv: Invoice) => {
     if (!canDispatch) {
-      showErrorMsg('এডমিন কর্তৃক স্টাফদের চালান ডেলিভারি ডিসপ্যাচ করার পারমিশন বন্ধ রাখা হয়েছে।');
+      showErrorMsg(tr('এডমিন কর্তৃক স্টাফদের চালান ডেলিভারি ডিসপ্যাচ করার পারমিশন বন্ধ রাখা হয়েছে।', 'Challan delivery dispatch permission for staff is disabled by Admin.'));
       return;
     }
     setModalErrorMsg('');
@@ -510,7 +524,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
   // 1-Click Full Delivery directly from table (only dispatches in-stock quantities; out-of-stock stay pending)
   const handleFullDeliveryInstant = (inv: Invoice) => {
     if (!canDispatch) {
-      showErrorMsg('এডমিন কর্তৃক স্টাফদের চালান ডেলিভারি ডিসপ্যাচ করার পারমিশন বন্ধ রাখা হয়েছে।');
+      showErrorMsg(tr('এডমিন কর্তৃক স্টাফদের চালান ডেলিভারি ডিসপ্যাচ করার পারমিশন বন্ধ রাখা হয়েছে।', 'Challan delivery dispatch permission for staff is disabled by Admin.'));
       return;
     }
     const statusObj = StorageService.getInvoiceDeliveryStatus(inv.no);
@@ -542,7 +556,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             isTile: it.isTile,
           });
           if (disp.isPartialByStock) {
-            pendingByNoStockNames.push(`${it.name} (আংশিক স্টক)`);
+            pendingByNoStockNames.push(tr(`${it.name} (আংশিক স্টক)`, `${it.name} (Partial stock)`));
           }
         } else {
           pendingByNoStockNames.push(it.name);
@@ -551,7 +565,10 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
     if (dispatchItems.length === 0) {
       showErrorMsg(
-        `চালান #${inv.no} এর কোনো পণ্যই বর্তমানে স্টকে নেই (${pendingByNoStockNames.join(', ')})। স্টকে না থাকা পর্যন্ত চালানটি পেন্ডিং ঘরেই থাকবে।`
+        tr(
+          `চালান #${inv.no} এর কোনো পণ্যই বর্তমানে স্টকে নেই (${pendingByNoStockNames.join(', ')})। স্টকে না থাকা পর্যন্ত চালানটি পেন্ডিং ঘরেই থাকবে।`,
+          `None of the products in Challan #${inv.no} are currently in stock (${pendingByNoStockNames.join(', ')}). It will remain in Pending until stocked.`
+        )
       );
       return;
     }
@@ -569,12 +586,15 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       phone: inv.phone,
       deal: inv.deal,
       date: getNowLocalDateTimeStr(),
-      vehicleNo: pendingByNoStockNames.length > 0 ? 'স্টক অনুযায়ী ডেলিভারি' : 'ফুল ডেলিভারি',
+      vehicleNo: pendingByNoStockNames.length > 0 ? tr('স্টক অনুযায়ী ডেলিভারি', 'Stock-Available Delivery') : tr('ফুল ডেলিভারি', 'Full Delivery'),
       note:
         pendingByNoStockNames.length > 0
-          ? `স্টকে থাকা পণ্য ডেলিভারি করা হয়েছে; স্টক না থাকায় পেন্ডিং: ${pendingByNoStockNames.join(', ')}`
-          : '১-ক্লিকে সম্পূর্ণ চালান ডেলিভারি সম্পন্ন',
-      dispatchedBy: StorageService.getCurrentUser().name,
+          ? tr(
+              `স্টকে থাকা পণ্য ডেলিভারি করা হয়েছে; স্টক না থাকায় পেন্ডিং: ${pendingByNoStockNames.join(', ')}`,
+              `In-stock items delivered; out-of-stock pending: ${pendingByNoStockNames.join(', ')}`
+            )
+          : tr('১-ক্লিকে সম্পূর্ণ চালান ডেলিভারি সম্পন্ন', '1-Click Full Challan Delivery Completed'),
+      dispatchedBy: currentUser?.name || StorageService.getCurrentUser().name,
       items: dispatchItems,
     };
 
@@ -582,10 +602,13 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
     onStockUpdated();
     if (pendingByNoStockNames.length > 0) {
       showMsg(
-        `চালান ${challanNo} থেকে স্টকে থাকা পণ্যের স্টক মাইনাস ও ডেলিভারি হয়েছে। স্টকে না থাকায় পেন্ডিং এ আছে: ${pendingByNoStockNames.join(', ')}`
+        tr(
+          `চালান ${challanNo} থেকে স্টকে থাকা পণ্যের স্টক মাইনাস ও ডেলিভারি হয়েছে। স্টকে না থাকায় পেন্ডিং এ আছে: ${pendingByNoStockNames.join(', ')}`,
+          `In-stock items dispatched & deducted under ${challanNo}. Out-of-stock pending: ${pendingByNoStockNames.join(', ')}`
+        )
       );
     } else {
-      showMsg(`চালান ${challanNo} সম্পূর্ণ ডেলিভারি সম্পন্ন ও স্টক আউট হয়েছে!`);
+      showMsg(tr(`চালান ${challanNo} সম্পূর্ণ ডেলিভারি সম্পন্ন ও স্টক আউট হয়েছে!`, `Challan ${challanNo} fully delivered & stocked out!`));
     }
 
     // Open delivery challan slip print
@@ -612,7 +635,10 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
       if (b > it.remainingBox || (b === it.remainingBox && pc > it.remainingPiece)) {
         setModalErrorMsg(
-          `পণ্য '${it.name}' এর অবশিষ্ট বাকি আছে ${it.remainingBox} বক্স ${it.remainingPiece} পিস। এর চেয়ে বেশি ডেলিভারি দেওয়া সম্ভব নয়।`
+          tr(
+            `পণ্য '${it.name}' এর অবশিষ্ট বাকি আছে ${it.remainingBox} বক্স ${it.remainingPiece} পিস। এর চেয়ে বেশি ডেলিভারি দেওয়া সম্ভব নয়।`,
+            `Product '${it.name}' has ${it.remainingBox} Box ${it.remainingPiece} Pcs remaining. Cannot deliver more than remaining.`
+          )
         );
         return;
       }
@@ -622,7 +648,10 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
         const avail = StorageService.getAvailableProductStock(prod);
         if (!prod || !avail.hasStock) {
           setModalErrorMsg(
-            `পণ্য '${it.name}' বর্তমানে স্টকে নেই (০ স্টক)! এটি পেন্ডিং এ রেখে শুধুমাত্র স্টকে থাকা পণ্য ডেলিভারি দিন।`
+            tr(
+              `পণ্য '${it.name}' বর্তমানে স্টকে নেই (০ স্টক)! এটি পেন্ডিং এ রেখে শুধুমাত্র স্টকে থাকা পণ্য ডেলিভারি দিন।`,
+              `Product '${it.name}' is currently out of stock (0 stock)! Keep it pending and dispatch only in-stock items.`
+            )
           );
           return;
         }
@@ -630,13 +659,19 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
           const reqPcs = b * prod.qtyPack + pc;
           if (reqPcs > avail.totalPieces) {
             setModalErrorMsg(
-              `পণ্য '${it.name}' এর বর্তমান স্টক আছে ${avail.stockBox} বক্স ${avail.stockPiece} পিস। স্টকের চেয়ে বেশি ডেলিভারি দেওয়া যাবে না (বাকিটা পেন্ডিং থাকবে)।`
+              tr(
+                `পণ্য '${it.name}' এর বর্তমান স্টক আছে ${avail.stockBox} বক্স ${avail.stockPiece} পিস। স্টকের চেয়ে বেশি ডেলিভারি দেওয়া যাবে না (বাকিটা পেন্ডিং থাকবে)।`,
+                `Product '${it.name}' has ${avail.stockBox} Box ${avail.stockPiece} Pcs in stock. Cannot exceed stock (remainder stays pending).`
+              )
             );
             return;
           }
         } else if (b > avail.stockBox || pc > avail.stockPiece) {
           setModalErrorMsg(
-            `পণ্য '${it.name}' এর বর্তমান স্টক আছে ${avail.stockBox} বক্স ${avail.stockPiece} পিস। স্টকের চেয়ে বেশি ডেলিভারি দেওয়া যাবে না।`
+            tr(
+              `পণ্য '${it.name}' এর বর্তমান স্টক আছে ${avail.stockBox} বক্স ${avail.stockPiece} পিস। স্টকের চেয়ে বেশি ডেলিভারি দেওয়া যাবে না।`,
+              `Product '${it.name}' has ${avail.stockBox} Box ${avail.stockPiece} Pcs in stock. Cannot exceed stock.`
+            )
           );
           return;
         }
@@ -660,7 +695,12 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
     }
 
     if (!hasQty) {
-      setModalErrorMsg('স্টকে থাকা কমপক্ষে একটি পণ্যের ডেলিভারি বক্স বা পিস সংখ্যা দিন (স্টকশূন্য পণ্য ০ রেখে পেন্ডিং এ থাকবে)।');
+      setModalErrorMsg(
+        tr(
+          'স্টকে থাকা কমপক্ষে একটি পণ্যের ডেলিভারি বক্স বা পিস সংখ্যা দিন (স্টকশূন্য পণ্য ০ রেখে পেন্ডিং এ থাকবে)।',
+          'Enter delivery Box or Piece quantity for at least one in-stock product (out-of-stock items remain 0 & pending).'
+        )
+      );
       return;
     }
 
@@ -681,14 +721,14 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       driverName: driverName.trim() || '—',
       driverPhone: driverPhone.trim() || '—',
       note: deliveryNote.trim(),
-      dispatchedBy: StorageService.getCurrentUser().name,
+      dispatchedBy: currentUser?.name || StorageService.getCurrentUser().name,
       items: dispatchItems,
     };
 
     FirestoreSyncService.syncAddDeliveryChallan(deliveryChallan).catch(console.error);
     onStockUpdated();
     setDeliveryModalInvoice(null);
-    showMsg(`চালান ${challanNo} সফলভাবে ডেলিভারি ও স্টক মাইনাস হয়েছে! (অবশিষ্ট পণ্য পেন্ডিং এ থাকবে)`);
+    showMsg(tr(`চালান ${challanNo} সফলভাবে ডেলিভারি ও স্টক মাইনাস হয়েছে! (অবশিষ্ট পণ্য পেন্ডিং এ থাকবে)`, `Challan ${challanNo} delivered & deducted from stock! (Remaining items stay pending)`));
 
     // Open delivery slip print
     onOpenPrintModal({
@@ -731,14 +771,14 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
       (rec.items || []).forEach((it, idx) => {
         const prod = products.find((p) => p.id === it.productId);
         const refParts: string[] = [];
-        if (rec.vendorChallanNo && rec.vendorChallanNo !== '—') refParts.push(`ভেন্ডর চালান: ${rec.vendorChallanNo}`);
+        if (rec.vendorChallanNo && rec.vendorChallanNo !== '—') refParts.push(tr(`ভেন্ডর চালান: ${rec.vendorChallanNo}`, `Vendor Challan: ${rec.vendorChallanNo}`));
         if (rec.referenceNo && rec.referenceNo !== '—') refParts.push(`PO: ${rec.referenceNo}`);
         list.push({
           uid: `in-${rec.id}-${idx}-${it.productId}`,
           date: rec.date || '',
           kind: 'in',
-          sourceLabel: 'স্টক ইন (+)',
-          refDisplay: refParts.length > 0 ? refParts.join(' | ') : `স্টক ইন #SI-${rec.id}`,
+          sourceLabel: tr('স্টক ইন (+)', 'Stock In (+)'),
+          refDisplay: refParts.length > 0 ? refParts.join(' | ') : tr(`স্টক ইন #SI-${rec.id}`, `Stock In #SI-${rec.id}`),
           productId: it.productId,
           productName: it.name || prod?.name || `#${it.productId}`,
           productCode: prod?.code || '',
@@ -760,14 +800,14 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
           uid: `out-${ch.id}-${idx}-${it.productId}`,
           date: ch.date || '',
           kind: isManual ? 'manual_out' : 'challan_out',
-          sourceLabel: isManual ? 'ম্যানুয়াল আউট (-)' : 'চালান আউট (-)',
+          sourceLabel: isManual ? tr('ম্যানুয়াল আউট (-)', 'Manual Out (-)') : tr('চালান আউট (-)', 'Challan Out (-)'),
           refDisplay: isManual
-            ? `ম্যানুয়াল নং: ${ch.manualRefNo || ch.challanNo}`
-            : `চালান: ${ch.challanNo} (ইনভয়েস #${ch.invoiceNo})`,
+            ? tr(`ম্যানুয়াল নং: ${ch.manualRefNo || ch.challanNo}`, `Manual No: ${ch.manualRefNo || ch.challanNo}`)
+            : tr(`চালান: ${ch.challanNo} (ইনভয়েস #${ch.invoiceNo})`, `Challan: ${ch.challanNo} (Invoice #${ch.invoiceNo})`),
           productId: it.productId,
           productName: it.name || prod?.name || `#${it.productId}`,
           productCode: prod?.code || '',
-          partyName: isManual ? ch.custName || 'ম্যানুয়াল স্টক আউট' : `${ch.custName}${ch.deal ? ` (${ch.deal})` : ''}`,
+          partyName: isManual ? ch.custName || tr('ম্যানুয়াল স্টক আউট', 'Manual Stock Out') : `${ch.custName}${ch.deal ? ` (${ch.deal})` : ''}`,
           note: ch.note || '',
           box: it.box || 0,
           piece: it.piece || 0,
@@ -779,7 +819,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
     // Sort newest first by date string
     return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  }, [stockInHistory, deliveryChallansHistory, products]);
+  }, [stockInHistory, deliveryChallansHistory, products, tr]);
 
   const filteredMovements = React.useMemo(() => {
     const q = historySearch.trim().toLowerCase();
@@ -823,10 +863,10 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
           <Truck className="w-5 h-5 text-emerald-700" />
           <div>
             <h2 className="font-bold text-sm text-slate-800">
-              ইনভেন্টরি স্টক ও চালান ডেলিভারি সিস্টেম (Stock In / Stock Out & Challan Delivery)
+              {tr('ইনভেন্টরি স্টক ও চালান ডেলিভারি সিস্টেম (Stock In / Stock Out & Challan Delivery)', 'Inventory Stock & Challan Delivery System')}
             </h2>
             <p className="text-[11px] text-slate-500 font-medium">
-              ভেঙ্গে ভেঙ্গে ডেলিভারি, ১-ক্লিকে ফুল চালান ডেলিভারি ও ভেন্ডর স্টক ইন
+              {tr('ভেঙ্গে ভেঙ্গে ডেলিভারি, ১-ক্লিকে ফুল চালান ডেলিভারি ও ভেন্ডর স্টক ইন', 'Split delivery, 1-click full challan dispatch & vendor stock in')}
             </p>
           </div>
         </div>
@@ -859,7 +899,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            পেন্ডিং চালান ({invoices.filter((i) => StorageService.getInvoiceDeliveryStatus(i.no).status !== 'delivered').length})
+            {tr('পেন্ডিং চালান', 'Pending Challan')} ({invoices.filter((i) => StorageService.getInvoiceDeliveryStatus(i.no).status !== 'delivered').length})
           </button>
           <button
             onClick={() => setSubTab('stock_in')}
@@ -870,7 +910,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             }`}
           >
             <ArrowDownToLine className="w-3.5 h-3.5" />
-            স্টক ইন (Purchase)
+            {tr('স্টক ইন (Purchase)', 'Stock In (Purchase)')}
           </button>
           <button
             onClick={() => setSubTab('stock_out')}
@@ -881,7 +921,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             }`}
           >
             <ArrowUpFromLine className="w-3.5 h-3.5" />
-            ম্যানুয়াল স্টক আউট
+            {tr('ম্যানুয়াল স্টক আউট', 'Manual Stock Out')}
           </button>
           <button
             onClick={() => setSubTab('overview')}
@@ -892,7 +932,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             }`}
           >
             <Package className="w-3.5 h-3.5" />
-            স্টক খতিয়ান
+            {tr('স্টক খতিয়ান', 'Stock Overview')}
           </button>
           <button
             onClick={() => setSubTab('challan_history')}
@@ -903,7 +943,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            ডেলিভারি / আউট ইতিহাস ({deliveryChallansHistory.length})
+            {tr('ডেলিভারি / আউট ইতিহাস', 'Delivery / Out History')} ({deliveryChallansHistory.length})
           </button>
           <button
             onClick={() => setSubTab('product_history')}
@@ -914,7 +954,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            স্টক প্রোডাক্ট হিস্টরি
+            {tr('স্টক প্রোডাক্ট হিস্টরি', 'Stock Product History')}
           </button>
         </div>
       </div>
@@ -929,16 +969,16 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="চালান নং, গ্রাহক, ফোন বা ডিলার দিয়ে খুঁজুন..."
+                placeholder={tr('চালান নং, গ্রাহক, ফোন বা ডিলার দিয়ে খুঁজুন...', 'Search by challan no, customer, phone or dealer...')}
                 className="w-full bg-white border border-slate-300 rounded pl-8 pr-2 py-1.5 text-slate-800"
               />
             </div>
             <div className="flex items-center gap-2 text-[11px] font-semibold">
               <span className="flex items-center gap-1 text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                <span className="w-2 h-2 rounded-full bg-amber-500"></span> পেন্ডিং / আংশিক ডেলিভারি
+                <span className="w-2 h-2 rounded-full bg-amber-500"></span> {tr('পেন্ডিং / আংশিক ডেলিভারি', 'Pending / Partial Delivery')}
               </span>
               <span className="flex items-center gap-1 text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span> সম্পূর্ণ ডেলিভারি সম্পন্ন
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span> {tr('সম্পূর্ণ ডেলিভারি সম্পন্ন', 'Fully Delivered')}
               </span>
             </div>
           </div>
@@ -948,12 +988,12 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
                 <tr>
                   <th className="p-2 text-center w-14">Invoice</th>
-                  <th className="p-2 w-28">তারিখ</th>
-                  <th className="p-2">গ্রাহকের নাম ও মোবাইল</th>
+                  <th className="p-2 w-28">{tr('তারিখ', 'Date')}</th>
+                  <th className="p-2">{tr('গ্রাহকের নাম ও মোবাইল', 'Customer Name & Mobile')}</th>
                   <th className="p-2">Cust. Deal</th>
-                  <th className="p-2 text-center w-36">ডেলিভারি স্ট্যাটাস</th>
-                  <th className="p-2 text-right w-36">অর্ডার / ডেলিভারি / বাকি</th>
-                  <th className="p-2 text-center w-52">ডেলিভারি অ্যাকশন</th>
+                  <th className="p-2 text-center w-36">{tr('ডেলিভারি স্ট্যাটাস', 'Delivery Status')}</th>
+                  <th className="p-2 text-right w-36">{tr('অর্ডার / ডেলিভারি / বাকি', 'Order / Delivered / Left')}</th>
+                  <th className="p-2 text-center w-52">{tr('ডেলিভারি অ্যাকশন', 'Delivery Actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1006,39 +1046,39 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                       <td className="p-2 text-center space-y-1">
                         {isDelivered ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                            <CheckCircle2 className="w-3 h-3" /> ডেলিভারি সম্পন্ন ({statusObj.dispatchesCount} বার)
+                            <CheckCircle2 className="w-3 h-3" /> {tr(`ডেলিভারি সম্পন্ন (${statusObj.dispatchesCount} বার)`, `Delivered (${statusObj.dispatchesCount} trips)`)}
                           </span>
                         ) : statusObj.status === 'partial' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                            <Clock className="w-3 h-3" /> আংশিক ডেলিভারি ({statusObj.dispatchesCount} ট্রিপ)
+                            <Clock className="w-3 h-3" /> {tr(`আংশিক ডেলিভারি (${statusObj.dispatchesCount} ট্রিপ)`, `Partial (${statusObj.dispatchesCount} trips)`)}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                            পেন্ডিং (অপেক্ষমাণ)
+                            {tr('পেন্ডিং (অপেক্ষমাণ)', 'Pending')}
                           </span>
                         )}
                         {!isDelivered && remItems.length > 0 && (
                           <div>
                             {noStockCount === remItems.length ? (
                               <span className="inline-block text-[9px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
-                                স্টকে নেই ({noStockCount} পণ্য পেন্ডিং থাকবে)
+                                {tr(`স্টকে নেই (${noStockCount} পণ্য পেন্ডিং থাকবে)`, `Out of Stock (${noStockCount} pending)`)}
                               </span>
                             ) : noStockCount > 0 || partialStockCount > 0 ? (
                               <span className="inline-block text-[9px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                                আংশিক স্টক ({noStockCount + partialStockCount} পণ্য অসম্পূর্ণ)
+                                {tr(`আংশিক স্টক (${noStockCount + partialStockCount} পণ্য অসম্পূর্ণ)`, `Partial Stock (${noStockCount + partialStockCount} short)`)}
                               </span>
                             ) : (
                               <span className="inline-block text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                সব পণ্য স্টকে আছে ({inStockReadyCount})
+                                {tr(`সব পণ্য স্টকে আছে (${inStockReadyCount})`, `All in Stock (${inStockReadyCount})`)}
                               </span>
                             )}
                           </div>
                         )}
                       </td>
                       <td className="p-2 text-right font-mono text-[11px]">
-                        <div>অর্ডার: <strong className="text-slate-900">{statusObj.orderedTotalBox}B / {statusObj.orderedTotalPiece}P</strong></div>
-                        <div className="text-emerald-700">ডেলিভারি: <strong>{statusObj.deliveredTotalBox}B / {statusObj.deliveredTotalPiece}P</strong></div>
-                        <div className="text-rose-700 font-bold">বাকি: <strong>{statusObj.remainingTotalBox}B / {statusObj.remainingTotalPiece}P</strong></div>
+                        <div>{tr('অর্ডার:', 'Order:')} <strong className="text-slate-900">{statusObj.orderedTotalBox}B / {statusObj.orderedTotalPiece}P</strong></div>
+                        <div className="text-emerald-700">{tr('ডেলিভারি:', 'Deliv:')} <strong>{statusObj.deliveredTotalBox}B / {statusObj.deliveredTotalPiece}P</strong></div>
+                        <div className="text-rose-700 font-bold">{tr('বাকি:', 'Left:')} <strong>{statusObj.remainingTotalBox}B / {statusObj.remainingTotalPiece}P</strong></div>
                       </td>
                       <td className="p-2 text-center">
                         <div className="flex items-center justify-center gap-1.5">
@@ -1047,7 +1087,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                               <button
                                 onClick={() => openDeliveryModal(inv)}
                                 disabled={!canDispatch}
-                                title={!canDispatch ? 'এডমিন কর্তৃক চালান ডেলিভারি ডিসপ্যাচ পারমিশন বন্ধ' : 'ভেঙ্গে আংশিক ডেলিভারি চালান'}
+                                title={!canDispatch ? tr('এডমিন কর্তৃক চালান ডেলিভারি ডিসপ্যাচ পারমিশন বন্ধ', 'Challan dispatch permission disabled by Admin') : tr('ভেঙ্গে আংশিক ডেলিভারি চালান', 'Split partial delivery challan')}
                                 className={`px-2.5 py-1 rounded font-bold transition text-[11px] flex items-center gap-1 ${
                                   canDispatch
                                     ? 'bg-emerald-700 hover:bg-emerald-600 text-white cursor-pointer shadow-xs'
@@ -1055,19 +1095,19 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                                 }`}
                               >
                                 {canDispatch ? <Truck className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-                                ভেঙ্গে ডেলিভারি
+                                {tr('ভেঙ্গে ডেলিভারি', 'Split Delivery')}
                               </button>
                               <button
                                 onClick={() => handleFullDeliveryInstant(inv)}
                                 disabled={!canDispatch}
-                                title={!canDispatch ? 'এডমিন কর্তৃক চালান ডেলিভারি ডিসপ্যাচ পারমিশন বন্ধ' : '১ ক্লিকে সম্পূর্ণ চালান ডেলিভারি'}
+                                title={!canDispatch ? tr('এডমিন কর্তৃক চালান ডেলিভারি ডিসপ্যাচ পারমিশন বন্ধ', 'Challan dispatch permission disabled by Admin') : tr('১ ক্লিকে সম্পূর্ণ চালান ডেলিভারি', '1-click full challan delivery')}
                                 className={`px-2.5 py-1 rounded font-bold transition text-[11px] ${
                                   canDispatch
                                     ? 'bg-cyan-800 hover:bg-cyan-700 text-white cursor-pointer shadow-xs'
                                     : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                                 }`}
                               >
-                                ফুল ডেলিভারি
+                                {tr('ফুল ডেলিভারি', 'Full Delivery')}
                               </button>
                             </>
                           )}
@@ -1079,7 +1119,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                                 invoice: inv,
                               });
                             }}
-                            title="চালান প্রিন্ট"
+                            title={tr('চালান প্রিন্ট', 'Print Challan')}
                             className="p-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded border border-slate-300 cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
@@ -1089,8 +1129,8 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                               onClick={() => handleDeletePendingChallanClick(inv)}
                               title={
                                 canDeletePending
-                                  ? 'পেন্ডিং চালান ডিলিট করুন'
-                                  : 'ডিলিট করতে এডমিন অনুমতি বা পাসওয়ার্ড প্রয়োজন'
+                                  ? tr('পেন্ডিং চালান ডিলিট করুন', 'Delete Pending Challan')
+                                  : tr('ডিলিট করতে এডমিন অনুমতি বা পাসওয়ার্ড প্রয়োজন', 'Admin approval or password required to delete')
                               }
                               className={`p-1 rounded border cursor-pointer transition ${
                                 canDeletePending
@@ -1109,7 +1149,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 {pendingInvoices.length === 0 && (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-slate-400">
-                      কোনো পেন্ডিং চালান পাওয়া যায়নি
+                      {tr('কোনো পেন্ডিং চালান পাওয়া যায়নি', 'No pending challans found')}
                     </td>
                   </tr>
                 )}
@@ -1127,11 +1167,11 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               <div className="flex items-center gap-2">
                 <ArrowDownToLine className="w-4 h-4 text-cyan-800" />
                 <h3 className="font-bold text-sm text-slate-800">
-                  নতুন স্টক ইন এন্ট্রি (Stock In / Vendor Purchase Entry)
+                  {tr('নতুন স্টক ইন এন্ট্রি (Stock In / Vendor Purchase Entry)', 'New Stock In Entry (Vendor Purchase)')}
                 </h3>
               </div>
               <span className="text-slate-500 text-[11px]">
-                ভেন্ডরের মালামাল গ্রহণ ও স্টক বৃদ্ধি
+                {tr('ভেন্ডরের মালামাল গ্রহণ ও স্টক বৃদ্ধি', 'Receive vendor stock & increase inventory')}
               </span>
             </div>
 
@@ -1139,8 +1179,8 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <label className="block text-slate-700 font-semibold">ভেন্ডর / সরবরাহকারী : *</label>
-                  <span className="text-[10px] text-cyan-800 font-bold">অটোমেটিক তালিকা</span>
+                  <label className="block text-slate-700 font-semibold">{tr('ভেন্ডর / সরবরাহকারী : *', 'Vendor / Supplier : *')}</label>
+                  <span className="text-[10px] text-cyan-800 font-bold">{tr('অটোমেটিক তালিকা', 'Auto List')}</span>
                 </div>
                 
                 {/* Automatic Vendor Selector Dropdown */}
@@ -1151,7 +1191,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   }}
                   className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-semibold text-slate-900 focus:border-cyan-700 focus:outline-hidden text-xs"
                 >
-                  <option value="">-- ভেন্ডরের তালিকা থেকে বাছুন --</option>
+                  <option value="">{tr('-- ভেন্ডরের তালিকা থেকে বাছুন --', '-- Select from Vendor List --')}</option>
                   {registeredVendors.map((v) => (
                     <option key={v} value={v}>
                       {v}
@@ -1164,7 +1204,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   type="text"
                   value={vendorName}
                   onChange={(e) => setVendorName(e.target.value)}
-                  placeholder="বা সরাসরি ভেন্ডরের নাম লিখুন..."
+                  placeholder={tr('বা সরাসরি ভেন্ডরের নাম লিখুন...', 'Or type vendor name directly...')}
                   className="w-full bg-white border border-slate-300 rounded px-2.5 py-1 text-xs text-slate-800 font-medium placeholder:text-slate-400"
                 />
 
@@ -1191,7 +1231,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">ভেন্ডর চালান নম্বর (Challan No) :</label>
+                <label className="block text-slate-700 font-semibold mb-1">{tr('ভেন্ডর চালান নম্বর (Challan No) :', 'Vendor Challan No :')}</label>
                 <input
                   type="text"
                   value={vendorChallanNo}
@@ -1202,7 +1242,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">রেফারেন্স / PO নম্বর :</label>
+                <label className="block text-slate-700 font-semibold mb-1">{tr('রেফারেন্স / PO নম্বর :', 'Reference / PO No :')}</label>
                 <input
                   type="text"
                   value={referenceNo}
@@ -1213,7 +1253,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">স্টক ইন তারিখ :</label>
+                <label className="block text-slate-700 font-semibold mb-1">{tr('স্টক ইন তারিখ :', 'Stock In Date :')}</label>
                 <input
                   type="date"
                   value={stockInDate}
@@ -1223,12 +1263,12 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               </div>
 
               <div className="sm:col-span-2 lg:col-span-4">
-                <label className="block text-slate-700 font-semibold mb-1">মন্তব্য / গোডাউনের স্থান (Note) :</label>
+                <label className="block text-slate-700 font-semibold mb-1">{tr('মন্তব্য / গোডাউনের স্থান (Note) :', 'Note / Warehouse Location :')}</label>
                 <input
                   type="text"
                   value={stockInNote}
                   onChange={(e) => setStockInNote(e.target.value)}
-                  placeholder="e.g. প্রধান গোডাউন তাক নং ৩"
+                  placeholder={tr('e.g. প্রধান গোডাউন তাক নং ৩', 'e.g. Main Warehouse Rack #3')}
                   className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900"
                 />
               </div>
@@ -1236,23 +1276,23 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
             {/* Item add row for stock in */}
             <div className="bg-slate-50 border border-slate-300 rounded-lg p-3">
-              <span className="font-bold text-slate-800 block mb-2 text-xs">স্টক ইন পণ্য যোগ করুন:</span>
+              <span className="font-bold text-slate-800 block mb-2 text-xs">{tr('স্টক ইন পণ্য যোগ করুন:', 'Add Stock In Product:')}</span>
               <div className="grid grid-cols-12 gap-2 items-end">
                 <div className="col-span-12 sm:col-span-4">
                   <label className="block text-slate-600 mb-0.5 flex items-center justify-between">
-                    <span>পণ্য নির্বাচন (Product) :</span>
-                    <span className="text-[10px] text-slate-500 font-normal">কিবোর্ডে টাইপ করে সাজেশান পান</span>
+                    <span>{tr('পণ্য নির্বাচন (Product) :', 'Select Product :')}</span>
+                    <span className="text-[10px] text-slate-500 font-normal">{tr('কিবোর্ডে টাইপ করে সাজেশান পান', 'Type to search suggestions')}</span>
                   </label>
                   <ProductSearchSelect
                     products={products}
                     selectedProductId={inProdId}
                     onSelectProduct={(p) => handleSelectStockInProduct(p ? String(p.id) : '')}
-                    placeholder="কিবোর্ডে পণ্য কোড/নাম লিখুন..."
+                    placeholder={tr('কিবোর্ডে পণ্য কোড/নাম লিখুন...', 'Type product code or name...')}
                   />
                 </div>
 
                 <div className="col-span-3 sm:col-span-1">
-                  <label className="block text-slate-600 mb-0.5 text-center">বক্স</label>
+                  <label className="block text-slate-600 mb-0.5 text-center">{tr('বক্স', 'Box')}</label>
                   <input
                     type="text"
                     value={inBox}
@@ -1267,7 +1307,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 </div>
 
                 <div className="col-span-3 sm:col-span-1">
-                  <label className="block text-slate-600 mb-0.5 text-center">পিস</label>
+                  <label className="block text-slate-600 mb-0.5 text-center">{tr('পিস', 'Piece')}</label>
                   <input
                     type="text"
                     value={inPiece}
@@ -1293,7 +1333,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 </div>
 
                 <div className="col-span-3 sm:col-span-2">
-                  <label className="block text-slate-600 mb-0.5 text-center">ক্রয় দর (Rate)</label>
+                  <label className="block text-slate-600 mb-0.5 text-center">{tr('ক্রয় দর (Rate)', 'Purchase Rate')}</label>
                   <input
                     type="text"
                     value={inRate}
@@ -1308,7 +1348,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 </div>
 
                 <div className="col-span-8 sm:col-span-1">
-                  <label className="block text-slate-600 mb-0.5 text-center">মোট (৳)</label>
+                  <label className="block text-slate-600 mb-0.5 text-center">{tr('মোট (৳)', 'Total (৳)')}</label>
                   <div className="w-full bg-slate-200 border border-slate-300 rounded px-1 py-1 text-right font-mono font-bold text-slate-900 truncate">
                     {inTotal}
                   </div>
@@ -1334,14 +1374,14 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
                   <tr>
                     <th className="p-2 text-center w-8">SL</th>
-                    <th className="p-2">পণ্যের নাম</th>
-                    <th className="p-2 text-center w-20">মাপ</th>
+                    <th className="p-2">{tr('পণ্যের নাম', 'Product Name')}</th>
+                    <th className="p-2 text-center w-20">{tr('মাপ', 'Dim')}</th>
                     <th className="p-2 text-center w-16">Box</th>
                     <th className="p-2 text-center w-16">Piece</th>
                     <th className="p-2 text-right w-20">SFT</th>
-                    <th className="p-2 text-right w-24">ক্রয় দর</th>
-                    <th className="p-2 text-right w-28">মোট টাকা</th>
-                    <th className="p-2 text-center w-12">মুছুন</th>
+                    <th className="p-2 text-right w-24">{tr('ক্রয় দর', 'Rate')}</th>
+                    <th className="p-2 text-right w-28">{tr('মোট টাকা', 'Total Amount')}</th>
+                    <th className="p-2 text-center w-12">{tr('মুছুন', 'Del')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1368,7 +1408,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   {stockInItems.length === 0 && (
                     <tr>
                       <td colSpan={9} className="p-6 text-center text-slate-400">
-                        উপরে পণ্য ও পরিমাণ নির্বাচন করে 'Add' বাটনে চাপুন
+                        {tr("উপরে পণ্য ও পরিমাণ নির্বাচন করে 'Add' বাটনে চাপুন", "Select product & quantity above and click 'Add'")}
                       </td>
                     </tr>
                   )}
@@ -1378,9 +1418,9 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
               {stockInItems.length > 0 && (
                 <div className="p-3 bg-slate-100 border-t border-slate-300 flex justify-between items-center text-xs font-mono font-bold text-slate-900">
-                  <span>মোট আইটেম: {stockInItems.length} টি</span>
+                  <span>{tr(`মোট আইটেম: ${stockInItems.length} টি`, `Total Items: ${stockInItems.length}`)}</span>
                   <span className="text-cyan-950 text-sm">
-                    সর্বমোট স্টক ইন মূল্য: ৳ {formatMoney(stockInItems.reduce((s, it) => s + (it.total || 0), 0))}
+                    {tr('সর্বমোট স্টক ইন মূল্য:', 'Total Stock In Value:')} ৳ {formatMoney(stockInItems.reduce((s, it) => s + (it.total || 0), 0))}
                   </span>
                 </div>
               )}
@@ -1392,7 +1432,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 className="px-6 py-2.5 bg-cyan-800 hover:bg-cyan-700 text-white rounded font-bold cursor-pointer transition shadow-md flex items-center gap-2 text-xs"
               >
                 <Check className="w-4 h-4" />
-                স্টক ইন নিশ্চিত করুন (Save & Add to Stock)
+                {tr('স্টক ইন নিশ্চিত করুন (Save & Add to Stock)', 'Confirm Stock In (Save & Add to Stock)')}
               </button>
             </div>
           </div>
@@ -1408,16 +1448,19 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 <ArrowUpFromLine className="w-4 h-4 text-amber-700" />
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">
-                    ম্যানুয়াল স্টক আউট (চালান / ইনভয়েস ছাড়া সরাসরি স্টক আউট)
+                    {tr('ম্যানুয়াল স্টক আউট (চালান / ইনভয়েস ছাড়া সরাসরি স্টক আউট)', 'Manual Stock Out (Direct Out Without Invoice)')}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    ইনভয়েস চালান ছাড়া ম্যানুয়াল নম্বর দিয়ে সরাসরি গোডাউন থেকে স্টক মাইনাস করুন (হিস্টরিতে ম্যানুয়াল নম্বর ও তারিখ সংরক্ষিত থাকবে)।
+                    {tr(
+                      'ইনভয়েস চালান ছাড়া ম্যানুয়াল নম্বর দিয়ে সরাসরি গোডাউন থেকে স্টক মাইনাস করুন (হিস্টরিতে ম্যানুয়াল নম্বর ও তারিখ সংরক্ষিত থাকবে)।',
+                      'Deduct warehouse stock directly using a manual slip number without an invoice (history retains manual ref & date).'
+                    )}
                   </p>
                 </div>
               </div>
               {!canDispatch && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-100 text-rose-800 font-bold text-[11px]">
-                  <Lock className="w-3.5 h-3.5" /> পারমিশন বন্ধ আছে
+                  <Lock className="w-3.5 h-3.5" /> {tr('পারমিশন বন্ধ আছে', 'Permission Locked')}
                 </span>
               )}
             </div>
@@ -1436,18 +1479,18 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-amber-50/40 p-3 rounded-lg border border-amber-200">
               <div>
-                <label className="block text-slate-700 font-bold mb-1">ম্যানুয়াল নম্বর / স্লিপ নং : *</label>
+                <label className="block text-slate-700 font-bold mb-1">{tr('ম্যানুয়াল নম্বর / স্লিপ নং : *', 'Manual No / Slip No : *')}</label>
                 <input
                   type="text"
                   value={manualRefInput}
                   onChange={(e) => setManualRefInput(e.target.value)}
-                  placeholder="যেমন: M-101 বা 505"
+                  placeholder={tr('যেমন: M-101 বা 505', 'e.g. M-101 or 505')}
                   className="w-full bg-white border border-amber-400 rounded px-2.5 py-1.5 font-mono font-bold text-slate-900 focus:outline-hidden"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-bold mb-1">স্টক আউট তারিখ : *</label>
+                <label className="block text-slate-700 font-bold mb-1">{tr('স্টক আউট তারিখ : *', 'Stock Out Date : *')}</label>
                 <input
                   type="date"
                   value={manualOutDate}
@@ -1457,23 +1500,23 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">গ্রহীতা / কারণ (Recipient) :</label>
+                <label className="block text-slate-700 font-semibold mb-1">{tr('গ্রহীতা / কারণ (Recipient) :', 'Recipient / Reason :')}</label>
                 <input
                   type="text"
                   value={manualOutRecipient}
                   onChange={(e) => setManualOutRecipient(e.target.value)}
-                  placeholder="যেমন: স্যাম্পল / ড্যামেজ / গ্রাহকের নাম"
+                  placeholder={tr('যেমন: স্যাম্পল / ড্যামেজ / গ্রাহকের নাম', 'e.g. Sample / Damage / Customer Name')}
                   className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">মন্তব্য / নোট (Note) :</label>
+                <label className="block text-slate-700 font-semibold mb-1">{tr('মন্তব্য / নোট (Note) :', 'Comment / Note :')}</label>
                 <input
                   type="text"
                   value={manualOutNote}
                   onChange={(e) => setManualOutNote(e.target.value)}
-                  placeholder="অতিরিক্ত বিবরণ বা নোট..."
+                  placeholder={tr('অতিরিক্ত বিবরণ বা নোট...', 'Extra details or note...')}
                   className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900"
                 />
               </div>
@@ -1482,7 +1525,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             {/* Product Add Row for Manual Stock Out */}
             <div className="bg-slate-50 border border-slate-300 rounded-lg p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-slate-800 text-xs">স্টক আউট পণ্য নির্বাচন করুন:</span>
+                <span className="font-bold text-slate-800 text-xs">{tr('স্টক আউট পণ্য নির্বাচন করুন:', 'Select Stock Out Product:')}</span>
                 {selectedManualOutProd && (() => {
                   const av = StorageService.getAvailableProductStock(selectedManualOutProd);
                   return (
@@ -1493,7 +1536,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                           : 'bg-rose-50 text-rose-800 border-rose-300'
                       }`}
                     >
-                      বর্তমান স্টক: {av.stockBox} Box, {av.stockPiece} Pcs ({av.stockSft.toFixed(2)} SFT)
+                      {tr('বর্তমান স্টক:', 'Current Stock:')} {av.stockBox} Box, {av.stockPiece} Pcs ({av.stockSft.toFixed(2)} SFT)
                     </span>
                   );
                 })()}
@@ -1501,18 +1544,18 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
               <div className="grid grid-cols-12 gap-2 items-end">
                 <div className="col-span-12 sm:col-span-5">
-                  <label className="block text-slate-600 mb-0.5">পণ্য (Product) :</label>
+                  <label className="block text-slate-600 mb-0.5">{tr('পণ্য (Product) :', 'Product :')}</label>
                   <ProductSearchSelect
                     products={products}
                     selectedProductId={outProdId}
                     onSelectProduct={(p) => handleSelectManualOutProduct(p ? String(p.id) : '')}
                     addedProductIds={manualOutItems.map((it) => it.productId)}
-                    placeholder="পণ্য কোড বা নাম লিখুন..."
+                    placeholder={tr('পণ্য কোড বা নাম লিখুন...', 'Type product code or name...')}
                   />
                 </div>
 
                 <div className="col-span-4 sm:col-span-2">
-                  <label className="block text-slate-600 mb-0.5 text-center">বক্স (Box)</label>
+                  <label className="block text-slate-600 mb-0.5 text-center">{tr('বক্স (Box)', 'Box')}</label>
                   <input
                     type="number"
                     min="0"
@@ -1529,7 +1572,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 </div>
 
                 <div className="col-span-4 sm:col-span-2">
-                  <label className="block text-slate-600 mb-0.5 text-center">পিস (Piece)</label>
+                  <label className="block text-slate-600 mb-0.5 text-center">{tr('পিস (Piece)', 'Piece')}</label>
                   <input
                     type="number"
                     min="0"
@@ -1575,12 +1618,12 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300">
                     <tr>
                       <th className="p-2 text-center w-10">SL</th>
-                      <th className="p-2">পণ্যের নাম</th>
-                      <th className="p-2 text-center w-24">মাপ (Dim)</th>
+                      <th className="p-2">{tr('পণ্যের নাম', 'Product Name')}</th>
+                      <th className="p-2 text-center w-24">{tr('মাপ (Dim)', 'Dim')}</th>
                       <th className="p-2 text-center w-20">Box</th>
                       <th className="p-2 text-center w-20">Piece</th>
                       <th className="p-2 text-right w-24">SFT</th>
-                      <th className="p-2 text-center w-14">মুছুন</th>
+                      <th className="p-2 text-center w-14">{tr('মুছুন', 'Del')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1608,7 +1651,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                     {manualOutItems.length === 0 && (
                       <tr>
                         <td colSpan={7} className="p-6 text-center text-slate-400">
-                          উপরে পণ্য ও পরিমাণ নির্বাচন করে 'Add' বাটনে চাপুন
+                          {tr("উপরে পণ্য ও পরিমাণ নির্বাচন করে 'Add' বাটনে চাপুন", "Select product & quantity above and click 'Add'")}
                         </td>
                       </tr>
                     )}
@@ -1625,7 +1668,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 className="px-6 py-2.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white rounded font-bold cursor-pointer transition shadow-md flex items-center gap-2 text-xs"
               >
                 <MinusCircle className="w-4 h-4" />
-                ম্যানুয়াল স্টক আউট নিশ্চিত করুন (Save &amp; Stock Out)
+                {tr('ম্যানুয়াল স্টক আউট নিশ্চিত করুন (Save & Stock Out)', 'Confirm Manual Stock Out (Save & Deduct)')}
               </button>
             </div>
           </div>
@@ -1638,10 +1681,10 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200">
             <h3 className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
               <Package className="w-4 h-4 text-emerald-700" />
-              রিয়েল-টাইম পণ্য স্টক খতিয়ান (Live Inventory Stock)
+              {tr('রিয়েল-টাইম পণ্য স্টক খতিয়ান (Live Inventory Stock)', 'Real-Time Live Inventory Stock')}
             </h3>
             <span className="text-slate-500 font-semibold">
-              মোট পণ্য: {products.length} টি
+              {tr(`মোট পণ্য: ${products.length} টি`, `Total Products: ${products.length}`)}
             </span>
           </div>
 
@@ -1650,15 +1693,15 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
                 <tr>
                   <th className="p-2 text-center w-16">PID</th>
-                  <th className="p-2">Product Code &amp; Name</th>
-                  <th className="p-2">Category</th>
-                  <th className="p-2 text-center w-20">মাপ (Dim)</th>
-                  <th className="p-2 text-center w-24">বর্তমান স্টক (Box)</th>
-                  <th className="p-2 text-center w-24">বর্তমান স্টক (Pcs)</th>
-                  <th className="p-2 text-right w-24">মোট স্টক SFT</th>
-                  <th className="p-2 text-right w-24">বিক্রয় মূল্য</th>
-                  <th className="p-2 text-center w-28">স্টক স্ট্যাটাস</th>
-                  <th className="p-2 text-center w-20">হিস্টরি</th>
+                  <th className="p-2">{tr('Product Code ও নাম', 'Product Code & Name')}</th>
+                  <th className="p-2">{tr('ক্যাটাগরি', 'Category')}</th>
+                  <th className="p-2 text-center w-20">{tr('মাপ (Dim)', 'Dim')}</th>
+                  <th className="p-2 text-center w-24">{tr('বর্তমান স্টক (Box)', 'Stock (Box)')}</th>
+                  <th className="p-2 text-center w-24">{tr('বর্তমান স্টক (Pcs)', 'Stock (Pcs)')}</th>
+                  <th className="p-2 text-right w-24">{tr('মোট স্টক SFT', 'Total SFT')}</th>
+                  <th className="p-2 text-right w-24">{tr('বিক্রয় মূল্য', 'Sale Price')}</th>
+                  <th className="p-2 text-center w-28">{tr('স্টক স্ট্যাটাস', 'Stock Status')}</th>
+                  <th className="p-2 text-center w-20">{tr('হিস্টরি', 'History')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1691,11 +1734,11 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                       <td className="p-2 text-center">
                         {isLow ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                            <AlertTriangle className="w-3 h-3" /> কম স্টক (Low)
+                            <AlertTriangle className="w-3 h-3" /> {tr('কম স্টক (Low)', 'Low Stock')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                            পর্যাপ্ত (Available)
+                            {tr('পর্যাপ্ত (Available)', 'Available')}
                           </span>
                         )}
                       </td>
@@ -1710,7 +1753,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                           className="px-2 py-1 bg-purple-50 hover:bg-purple-700 text-purple-800 hover:text-white border border-purple-300 rounded font-bold text-[10px] cursor-pointer transition inline-flex items-center gap-1"
                         >
                           <History className="w-3 h-3" />
-                          হিস্টরি
+                          {tr('হিস্টরি', 'History')}
                         </button>
                       </td>
                     </tr>
@@ -1728,10 +1771,10 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
           <div className="flex justify-between items-center pb-2 border-b border-slate-200">
             <h3 className="font-bold text-sm text-slate-800 flex items-center gap-1.5">
               <FileText className="w-4 h-4 text-indigo-700" />
-              ডেলিভারি চালান ও ম্যানুয়াল স্টক আউট ইতিহাস (Dispatched &amp; Stock Out Log)
+              {tr('ডেলিভারি চালান ও ম্যানুয়াল স্টক আউট ইতিহাস (Dispatched & Stock Out Log)', 'Delivery Challan & Manual Stock Out History')}
             </h3>
             <span className="text-slate-500 font-semibold">
-              মোট এন্ট্রি: {deliveryChallansHistory.length} টি
+              {tr(`মোট এন্ট্রি: ${deliveryChallansHistory.length} টি`, `Total Entries: ${deliveryChallansHistory.length}`)}
             </span>
           </div>
 
@@ -1740,13 +1783,13 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
                 <tr>
                   <th className="p-2 text-center w-28">Challan / Ref</th>
-                  <th className="p-2 text-center w-24">ধরন / Invoice</th>
-                  <th className="p-2 w-32">তারিখ</th>
-                  <th className="p-2">গ্রাহক / বিবরণ</th>
-                  <th className="p-2">Cust. Deal / নোট</th>
-                  <th className="p-2">মাধ্যম / ড্রাইভার</th>
-                  <th className="p-2 text-right w-28">স্টক আউট পরিমাণ</th>
-                  <th className="p-2 text-center w-28">প্রিন্ট ও অ্যাকশন</th>
+                  <th className="p-2 text-center w-24">{tr('ধরন / Invoice', 'Type / Invoice')}</th>
+                  <th className="p-2 w-32">{tr('তারিখ', 'Date')}</th>
+                  <th className="p-2">{tr('গ্রাহক / বিবরণ', 'Customer / Details')}</th>
+                  <th className="p-2">{tr('Cust. Deal / নোট', 'Cust. Deal / Note')}</th>
+                  <th className="p-2">{tr('মাধ্যম / ড্রাইভার', 'Vehicle / Driver')}</th>
+                  <th className="p-2 text-right w-28">{tr('স্টক আউট পরিমাণ', 'Stock Out Qty')}</th>
+                  <th className="p-2 text-center w-28">{tr('প্রিন্ট ও অ্যাকশন', 'Print & Action')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1764,7 +1807,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                       <td className="p-2 text-center font-mono font-bold text-slate-700">
                         {isManual ? (
                           <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px]">
-                            ম্যানুয়াল আউট
+                            {tr('ম্যানুয়াল আউট', 'Manual Out')}
                           </span>
                         ) : (
                           <span>#{ch.invoiceNo}</span>
@@ -1797,14 +1840,14 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                             className="px-2.5 py-1 bg-indigo-700 hover:bg-indigo-600 text-white rounded font-bold cursor-pointer transition shadow-xs inline-flex items-center gap-1 text-[11px]"
                           >
                             <Printer className="w-3 h-3" />
-                            {isManual ? 'স্লিপ' : 'চালান'}
+                            {isManual ? tr('স্লিপ', 'Slip') : tr('চালান', 'Challan')}
                           </button>
                           <button
                             onClick={() => handleDeleteDeliveryHistoryClick(ch)}
                             title={
                               canDeleteDeliveryHistory
-                                ? 'ডেলিভারি / স্টক আউট ইতিহাস ডিলিট করুন'
-                                : 'ডিলিট করতে এডমিন অনুমতি বা পাসওয়ার্ড প্রয়োজন'
+                                ? tr('ডেলিভারি / স্টক আউট ইতিহাস ডিলিট করুন', 'Delete delivery / stock out history')
+                                : tr('ডিলিট করতে এডমিন অনুমতি বা পাসওয়ার্ড প্রয়োজন', 'Admin permission or password required to delete')
                             }
                             className={`p-1 rounded border cursor-pointer transition ${
                               canDeleteDeliveryHistory
@@ -1822,7 +1865,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 {deliveryChallansHistory.length === 0 && (
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-slate-400">
-                      কোনো ডেলিভারি চালান বা স্টক আউট ইতিহাস নেই
+                      {tr('কোনো ডেলিভারি চালান বা স্টক আউট ইতিহাস নেই', 'No delivery challan or stock out history found')}
                     </td>
                   </tr>
                 )}
@@ -1839,10 +1882,13 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             <div>
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
                 <History className="w-4 h-4 text-purple-700" />
-                স্টক প্রোডাক্ট হিস্টরি (Product Stock In / Challan Out / Manual Out History)
+                {tr('স্টক প্রোডাক্ট হিস্টরি (Product Stock In / Challan Out / Manual Out History)', 'Product Stock Movement History (In / Challan Out / Manual Out)')}
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                প্রতিটি পণ্যের স্টক ইন এবং কোন চালান বা ম্যানুয়াল নম্বর দিয়ে আউট করা হয়েছে তা তারিখসহ দেখুন।
+                {tr(
+                  'প্রতিটি পণ্যের স্টক ইন এবং কোন চালান বা ম্যানুয়াল নম্বর দিয়ে আউট করা হয়েছে তা তারিখসহ দেখুন।',
+                  'View stock-in and challan/manual stock-out movements for each product with dates.'
+                )}
               </p>
             </div>
             <button
@@ -1854,16 +1900,27 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   type: 'report',
                   reportData: {
                     title: selProd
-                      ? `স্টক প্রোডাক্ট হিস্টরি — ${selProd.name}`
-                      : 'স্টক প্রোডাক্ট হিস্টরি (সকল পণ্য)',
+                      ? tr(`স্টক প্রোডাক্ট হিস্টরি — ${selProd.name}`, `Product Stock History — ${selProd.name}`)
+                      : tr('স্টক প্রোডাক্ট হিস্টরি (সকল পণ্য)', 'Product Stock History (All Products)'),
                     period:
                       historyDateFrom || historyDateTo
-                        ? `তারিখ: ${historyDateFrom || 'শুরু'} থেকে ${historyDateTo || 'আজ'}`
-                        : 'সকল তারিখের রেকর্ড',
+                        ? tr(
+                            `তারিখ: ${historyDateFrom || 'শুরু'} থেকে ${historyDateTo || 'আজ'}`,
+                            `Date: ${historyDateFrom || 'Start'} to ${historyDateTo || 'Today'}`
+                          )
+                        : tr('সকল তারিখের রেকর্ড', 'All Dates Records'),
                     blocks: [
                       {
-                        caption: `মোট মুভমেন্ট: ${filteredMovements.length} টি`,
-                        heads: ['তারিখ', 'ধরন', 'চালান / ম্যানুয়াল নম্বর', 'পণ্যের নাম', 'ভেন্ডর / গ্রাহক', 'Box / Pcs', 'SFT'],
+                        caption: tr(`মোট মুভমেন্ট: ${filteredMovements.length} টি`, `Total Movements: ${filteredMovements.length}`),
+                        heads: [
+                          tr('তারিখ', 'Date'),
+                          tr('ধরন', 'Type'),
+                          tr('চালান / ম্যানুয়াল নম্বর', 'Challan / Manual Ref'),
+                          tr('পণ্যের নাম', 'Product Name'),
+                          tr('ভেন্ডর / গ্রাহক', 'Vendor / Customer'),
+                          'Box / Pcs',
+                          'SFT',
+                        ],
                         rows: filteredMovements.map((m) => [
                           m.date?.slice(0, 16) || '—',
                           m.sourceLabel,
@@ -1881,7 +1938,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               className="px-3 py-1.5 bg-purple-700 hover:bg-purple-600 text-white rounded font-bold cursor-pointer transition flex items-center gap-1.5 text-xs shadow-xs"
             >
               <Printer className="w-3.5 h-3.5" />
-              হিস্টরি প্রিন্ট করুন
+              {tr('হিস্টরি প্রিন্ট করুন', 'Print History')}
             </button>
           </div>
 
@@ -1889,14 +1946,14 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-200 items-end">
             <div className="lg:col-span-4">
               <label className="block text-slate-700 font-semibold mb-1 flex items-center justify-between">
-                <span>পণ্য অনুযায়ী ফিল্টার:</span>
+                <span>{tr('পণ্য অনুযায়ী ফিল্টার:', 'Filter by Product:')}</span>
                 {historyProdId && (
                   <button
                     type="button"
                     onClick={() => setHistoryProdId('')}
                     className="text-[10px] text-purple-700 hover:underline font-bold cursor-pointer"
                   >
-                    × সকল পণ্য দেখুন
+                    {tr('× সকল পণ্য দেখুন', '× View All Products')}
                   </button>
                 )}
               </label>
@@ -1904,26 +1961,26 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 products={products}
                 selectedProductId={historyProdId}
                 onSelectProduct={(p) => setHistoryProdId(p ? String(p.id) : '')}
-                placeholder="নির্দিষ্ট পণ্য বাছুন বা খালি রাখুন..."
+                placeholder={tr('নির্দিষ্ট পণ্য বাছুন বা খালি রাখুন...', 'Select a product or leave blank...')}
               />
             </div>
 
             <div className="lg:col-span-2">
-              <label className="block text-slate-700 font-semibold mb-1">ধরন (Type):</label>
+              <label className="block text-slate-700 font-semibold mb-1">{tr('ধরন (Type):', 'Type:')}</label>
               <select
                 value={historyTypeFilter}
                 onChange={(e) => setHistoryTypeFilter(e.target.value as any)}
                 className="w-full bg-white border border-slate-300 rounded px-2 py-1.5 text-slate-900 font-semibold"
               >
-                <option value="all">সকল (In &amp; Out)</option>
-                <option value="in">স্টক ইন (+)</option>
-                <option value="challan_out">চালান আউট (-)</option>
-                <option value="manual_out">ম্যানুয়াল আউট (-)</option>
+                <option value="all">{tr('সকল (In & Out)', 'All (In & Out)')}</option>
+                <option value="in">{tr('স্টক ইন (+)', 'Stock In (+)')}</option>
+                <option value="challan_out">{tr('চালান আউট (-)', 'Challan Out (-)')}</option>
+                <option value="manual_out">{tr('ম্যানুয়াল আউট (-)', 'Manual Out (-)')}</option>
               </select>
             </div>
 
             <div className="lg:col-span-2">
-              <label className="block text-slate-700 font-semibold mb-1">From তারিখ:</label>
+              <label className="block text-slate-700 font-semibold mb-1">{tr('From তারিখ:', 'From Date:')}</label>
               <input
                 type="date"
                 value={historyDateFrom}
@@ -1933,7 +1990,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             </div>
 
             <div className="lg:col-span-2">
-              <label className="block text-slate-700 font-semibold mb-1">To তারিখ:</label>
+              <label className="block text-slate-700 font-semibold mb-1">{tr('To তারিখ:', 'To Date:')}</label>
               <input
                 type="date"
                 value={historyDateTo}
@@ -1943,12 +2000,12 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             </div>
 
             <div className="lg:col-span-2">
-              <label className="block text-slate-700 font-semibold mb-1">নম্বর / নাম খুঁজুন:</label>
+              <label className="block text-slate-700 font-semibold mb-1">{tr('নম্বর / নাম খুঁজুন:', 'Search Ref / Name:')}</label>
               <input
                 type="text"
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
-                placeholder="চালান / ম্যানুয়াল নং..."
+                placeholder={tr('চালান / ম্যানুয়াল নং...', 'Challan / Manual Ref...')}
                 className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-800"
               />
             </div>
@@ -1964,25 +2021,27 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             return (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div className="bg-cyan-50 border border-cyan-200 rounded p-2.5 flex items-center justify-between">
-                  <span className="font-semibold text-cyan-900">মোট স্টক ইন (+):</span>
+                  <span className="font-semibold text-cyan-900">{tr('মোট স্টক ইন (+):', 'Total Stock In (+):')}</span>
                   <span className="font-mono font-bold text-cyan-900">
                     +{totalInBox} Box, +{totalInPcs} Pcs
                   </span>
                 </div>
                 <div className="bg-rose-50 border border-rose-200 rounded p-2.5 flex items-center justify-between">
-                  <span className="font-semibold text-rose-900">মোট স্টক আউট (চালান/ম্যানুয়াল -):</span>
+                  <span className="font-semibold text-rose-900">
+                    {tr('মোট স্টক আউট (চালান/ম্যানুয়াল -):', 'Total Stock Out (Challan/Manual -):')}
+                  </span>
                   <span className="font-mono font-bold text-rose-900">
                     -{totalOutBox} Box, -{totalOutPcs} Pcs
                   </span>
                 </div>
                 <div className="bg-emerald-50 border border-emerald-200 rounded p-2.5 flex items-center justify-between">
                   <span className="font-semibold text-emerald-900">
-                    {selProd ? 'নির্বাচিত পণ্যের বর্তমান স্টক:' : 'মোট হিস্টরি রেকর্ড:'}
+                    {selProd ? tr('নির্বাচিত পণ্যের বর্তমান স্টক:', 'Current Stock of Selected:') : tr('মোট হিস্টরি রেকর্ড:', 'Total History Records:')}
                   </span>
                   <span className="font-mono font-bold text-emerald-900">
                     {selProd
                       ? `${selProd.stockBox || 0} Box, ${selProd.stockPiece || 0} Pcs (${(selProd.stockSft || 0).toFixed(2)} Sft)`
-                      : `${filteredMovements.length} টি`}
+                      : tr(`${filteredMovements.length} টি`, `${filteredMovements.length}`)}
                   </span>
                 </div>
               </div>
@@ -1994,14 +2053,14 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             <table className="w-full min-w-[780px] text-xs text-left border-collapse">
               <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
                 <tr>
-                  <th className="p-2 w-32">তারিখ ও সময়</th>
-                  <th className="p-2 text-center w-32">ধরন</th>
-                  <th className="p-2 w-52">চালান / ম্যানুয়াল নম্বর (Ref)</th>
-                  <th className="p-2">পণ্যের বিবরণ</th>
-                  <th className="p-2">ভেন্ডর / গ্রাহক / নোট</th>
-                  <th className="p-2 text-right w-28">পরিমাণ (Box / Pcs)</th>
+                  <th className="p-2 w-32">{tr('তারিখ ও সময়', 'Date & Time')}</th>
+                  <th className="p-2 text-center w-32">{tr('ধরন', 'Type')}</th>
+                  <th className="p-2 w-52">{tr('চালান / ম্যানুয়াল নম্বর (Ref)', 'Challan / Manual Ref')}</th>
+                  <th className="p-2">{tr('পণ্যের বিবরণ', 'Product Details')}</th>
+                  <th className="p-2">{tr('ভেন্ডর / গ্রাহক / নোট', 'Vendor / Customer / Note')}</th>
+                  <th className="p-2 text-right w-28">{tr('পরিমাণ (Box / Pcs)', 'Qty (Box / Pcs)')}</th>
                   <th className="p-2 text-right w-20">SFT</th>
-                  <th className="p-2 w-24">ইউজার</th>
+                  <th className="p-2 w-24">{tr('ইউজার', 'User')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -2011,15 +2070,15 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                     <td className="p-2 text-center">
                       {m.kind === 'in' ? (
                         <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">
-                          স্টক ইন (+)
+                          {tr('স্টক ইন (+)', 'Stock In (+)')}
                         </span>
                       ) : m.kind === 'manual_out' ? (
                         <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                          ম্যানুয়াল আউট (-)
+                          {tr('ম্যানুয়াল আউট (-)', 'Manual Out (-)')}
                         </span>
                       ) : (
                         <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">
-                          চালান আউট (-)
+                          {tr('চালান আউট (-)', 'Challan Out (-)')}
                         </span>
                       )}
                     </td>
@@ -2046,7 +2105,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 {filteredMovements.length === 0 && (
                   <tr>
                     <td colSpan={8} className="p-8 text-center text-slate-400">
-                      নির্বাচিত ফিল্টারে কোনো স্টক মুভমেন্ট হিস্টরি পাওয়া যায়নি
+                      {tr('নির্বাচিত ফিল্টারে কোনো স্টক মুভমেন্ট হিস্টরি পাওয়া যায়নি', 'No stock movement history found for selected filters')}
                     </td>
                   </tr>
                 )}
@@ -2056,7 +2115,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
         </div>
       )}
 
-      {/* ================= SPLIT DELIVERY MODAL (ভেঙ্গে ভেঙ্গে ডেলিভারি চালান) ================= */}
+      {/* ================= SPLIT DELIVERY MODAL ================= */}
       {deliveryModalInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-xs">
           <div className="bg-white rounded-lg shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-300">
@@ -2064,7 +2123,10 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               <div className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-emerald-300" />
                 <h3 className="font-bold text-sm">
-                  ভেঙ্গে ডেলিভারি চালান তৈরি (Split Delivery - Invoice #{deliveryModalInvoice.no})
+                  {tr(
+                    `ভেঙ্গে ডেলিভারি চালান তৈরি (Split Delivery - Invoice #${deliveryModalInvoice.no})`,
+                    `Create Split Delivery Challan (Invoice #${deliveryModalInvoice.no})`
+                  )}
                 </h3>
               </div>
               <button
@@ -2078,19 +2140,19 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             <div className="p-4 space-y-3 overflow-y-auto flex-1">
               <div className="bg-slate-50 border border-slate-200 rounded p-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div>
-                  <span className="text-slate-500 block">গ্রাহকের নাম:</span>
+                  <span className="text-slate-500 block">{tr('গ্রাহকের নাম:', 'Customer Name:')}</span>
                   <strong className="text-slate-900">{deliveryModalInvoice.custName}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">মোবাইল:</span>
+                  <span className="text-slate-500 block">{tr('মোবাইল:', 'Mobile:')}</span>
                   <span className="font-mono text-slate-800">{deliveryModalInvoice.phone || '—'}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Cust. Deal:</span>
+                  <span className="text-slate-500 block">{tr('Cust. Deal:', 'Customer Deal:')}</span>
                   <span className="font-semibold text-slate-800">{deliveryModalInvoice.deal || '—'}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">মোট বিল:</span>
+                  <span className="text-slate-500 block">{tr('মোট বিল:', 'Total Bill:')}</span>
                   <span className="font-mono font-bold text-slate-900">
                     ৳ {formatMoney(StorageService.getInvoiceTotals(deliveryModalInvoice).sub2)}
                   </span>
@@ -2112,17 +2174,22 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               {/* Delivery Items Input Table */}
               <div className="border border-slate-300 rounded-lg overflow-hidden">
                 <div className="p-2 bg-slate-100 border-b border-slate-300 font-bold text-slate-800 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <span>পণ্যভিত্তিক ডেলিভারি পরিমাণ নির্ধারণ করুন (শুধুমাত্র স্টকে থাকা পণ্য স্টক-মাইনাস হবে, বাকি পেন্ডিং থাকবে):</span>
+                  <span>
+                    {tr(
+                      'পণ্যভিত্তিক ডেলিভারি পরিমাণ নির্ধারণ করুন (শুধুমাত্র স্টকে থাকা পণ্য স্টক-মাইনাস হবে, বাকি পেন্ডিং থাকবে):',
+                      'Set delivery quantities per product (only in-stock items deduct stock; remaining stay pending):'
+                    )}
+                  </span>
                 </div>
                 <table className="w-full text-xs text-left border-collapse">
                   <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-300">
                     <tr>
-                      <th className="p-2">পণ্যের নাম</th>
-                      <th className="p-2 text-center w-24">অর্ডার / ডেলিভারি</th>
-                      <th className="p-2 text-center w-20 text-rose-700">বাকি আছে</th>
-                      <th className="p-2 text-center w-24 text-cyan-900 bg-cyan-50">বর্তমান স্টক</th>
-                      <th className="p-2 text-center w-24 bg-emerald-50 text-emerald-900">ট্রিপে (Box)</th>
-                      <th className="p-2 text-center w-24 bg-emerald-50 text-emerald-900">ট্রিপে (Pcs)</th>
+                      <th className="p-2">{tr('পণ্যের নাম', 'Product Name')}</th>
+                      <th className="p-2 text-center w-24">{tr('অর্ডার / ডেলিভারি', 'Ordered / Sent')}</th>
+                      <th className="p-2 text-center w-20 text-rose-700">{tr('বাকি আছে', 'Remaining')}</th>
+                      <th className="p-2 text-center w-24 text-cyan-900 bg-cyan-50">{tr('বর্তমান স্টক', 'In Stock')}</th>
+                      <th className="p-2 text-center w-24 bg-emerald-50 text-emerald-900">{tr('ট্রিপে (Box)', 'Trip (Box)')}</th>
+                      <th className="p-2 text-center w-24 bg-emerald-50 text-emerald-900">{tr('ট্রিপে (Pcs)', 'Trip (Pcs)')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -2140,20 +2207,20 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                             <span className="block text-[10px] text-slate-500 font-mono">{it.dim}</span>
                             {!avail.hasStock && (it.remainingBox > 0 || it.remainingPiece > 0) && (
                               <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[9px] font-bold">
-                                স্টকে নেই — পেন্ডিং এ থাকবে
+                                {tr('স্টকে নেই — পেন্ডিং এ থাকবে', 'Out of stock — stays pending')}
                               </span>
                             )}
                           </td>
                           <td className="p-2 text-center font-mono text-[11px]">
-                            <div>অর্ডার: {it.orderedBox}B/{it.orderedPiece}P</div>
-                            <div className="text-emerald-700">গিয়েছে: {it.deliveredBox}B/{it.deliveredPiece}P</div>
+                            <div>{tr('অর্ডার:', 'Ord:')} {it.orderedBox}B/{it.orderedPiece}P</div>
+                            <div className="text-emerald-700">{tr('গিয়েছে:', 'Sent:')} {it.deliveredBox}B/{it.deliveredPiece}P</div>
                           </td>
                           <td className="p-2 text-center font-mono font-bold text-rose-700">{it.remainingBox}B / {it.remainingPiece}P</td>
                           <td className="p-2 text-center font-mono font-bold bg-cyan-50/40">
                             {avail.hasStock ? (
                               <span className="text-emerald-800">{avail.stockBox}B / {avail.stockPiece}P</span>
                             ) : (
-                              <span className="text-rose-700">০ স্টক</span>
+                              <span className="text-rose-700">{tr('০ স্টক', '0 Stock')}</span>
                             )}
                           </td>
                           <td className="p-2 text-center bg-emerald-50/50">
@@ -2198,42 +2265,42 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
               {/* Vehicle & Driver details */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded border border-slate-200 text-xs">
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-0.5">গাড়ি নম্বর (Vehicle No) :</label>
+                  <label className="block text-slate-700 font-semibold mb-0.5">{tr('গাড়ি নম্বর (Vehicle No) :', 'Vehicle No:')}</label>
                   <input
                     type="text"
                     value={vehicleNo}
                     onChange={(e) => setVehicleNo(e.target.value)}
-                    placeholder="e.g. ঢাকা মেট্রো-ন ১২-৩৪৫৬"
+                    placeholder={tr('e.g. ঢাকা মেট্রো-ন ১২-৩৪৫৬', 'e.g. Dhaka Metro-Na 12-3456')}
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-0.5">ড্রাইভার / ডেলিভারিম্যান :</label>
+                  <label className="block text-slate-700 font-semibold mb-0.5">{tr('ড্রাইভার / ডেলিভারিম্যান :', 'Driver / Delivery Man:')}</label>
                   <input
                     type="text"
                     value={driverName}
                     onChange={(e) => setDriverName(e.target.value)}
-                    placeholder="ড্রাইভারের নাম"
+                    placeholder={tr('ড্রাইভারের নাম', 'Driver name')}
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-0.5">ড্রাইভারের মোবাইল :</label>
+                  <label className="block text-slate-700 font-semibold mb-0.5">{tr('ড্রাইভারের মোবাইল :', 'Driver Mobile:')}</label>
                   <input
                     type="text"
                     value={driverPhone}
                     onChange={(e) => setDriverPhone(e.target.value)}
-                    placeholder="মোবাইল নম্বর"
+                    placeholder={tr('মোবাইল নম্বর', 'Mobile number')}
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono text-slate-800"
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-slate-700 font-semibold mb-0.5">ডেলিভারি নোট :</label>
+                  <label className="block text-slate-700 font-semibold mb-0.5">{tr('ডেলিভারি নোট :', 'Delivery Note:')}</label>
                   <input
                     type="text"
                     value={deliveryNote}
                     onChange={(e) => setDeliveryNote(e.target.value)}
-                    placeholder="e.g. সাইটে মালামাল আনলোড করার নির্দেশনা"
+                    placeholder={tr('e.g. সাইটে মালামাল আনলোড করার নির্দেশনা', 'e.g. Site unloading instructions')}
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-slate-800"
                   />
                 </div>
@@ -2245,14 +2312,14 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                 onClick={() => setDeliveryModalInvoice(null)}
                 className="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer"
               >
-                বাতিল
+                {tr('বাতিল', 'Cancel')}
               </button>
               <button
                 onClick={handleConfirmSplitDelivery}
                 className="px-5 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer shadow-sm transition flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                ডেলিভারি চালান তৈরি ও স্টক আউট করুন
+                {tr('ডেলিভারি চালান তৈরি ও স্টক আউট করুন', 'Create Delivery Challan & Stock Out')}
               </button>
             </div>
           </div>
@@ -2266,7 +2333,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             <div className="bg-rose-900 text-white px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-300" />
-                <h3 className="font-bold text-sm">পেন্ডিং চালান ডিলিট নিশ্চিতকরণ</h3>
+                <h3 className="font-bold text-sm">{tr('পেন্ডিং চালান ডিলিট নিশ্চিতকরণ', 'Confirm Pending Challan Delete')}</h3>
               </div>
               <button
                 type="button"
@@ -2279,11 +2346,16 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
             <div className="p-4 space-y-3">
               <p className="text-slate-700 leading-relaxed font-medium">
-                আপনি কি নিশ্চিতভাবে পেন্ডিং চালান <strong>#{deleteChallanTarget.no}</strong> (গ্রাহক:{' '}
-                <strong>{deleteChallanTarget.custName}</strong>) স্থায়ীভাবে মুছে ফেলতে চান?
+                {tr(
+                  `আপনি কি নিশ্চিতভাবে পেন্ডিং চালান #${deleteChallanTarget.no} (গ্রাহক: ${deleteChallanTarget.custName}) স্থায়ীভাবে মুছে ফেলতে চান?`,
+                  `Are you sure you want to permanently delete pending challan #${deleteChallanTarget.no} (Customer: ${deleteChallanTarget.custName})?`
+                )}
               </p>
               <div className="bg-amber-50 border border-amber-200 rounded p-2.5 text-[11px] text-amber-900">
-                সতর্কতা: এই চালানের সাথে যুক্ত বিল ও পেন্ডিং ডেলিভারি তালিকা থেকে রেকর্ডটি মুছে যাবে এবং ক্লাউডে সিঙ্ক হবে।
+                {tr(
+                  'সতর্কতা: এই চালানের সাথে যুক্ত বিল ও পেন্ডিং ডেলিভারি তালিকা থেকে রেকর্ডটি মুছে যাবে এবং ক্লাউডে সিঙ্ক হবে।',
+                  'Warning: The invoice and pending delivery record will be permanently deleted and synced to the cloud.'
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
@@ -2292,7 +2364,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   onClick={() => setDeleteChallanTarget(null)}
                   className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer transition"
                 >
-                  বাতিল
+                  {tr('বাতিল', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -2300,7 +2372,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   className="px-4 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  হ্যাঁ, ডিলিট করুন
+                  {tr('হ্যাঁ, ডিলিট করুন', 'Yes, Delete')}
                 </button>
               </div>
             </div>
@@ -2315,7 +2387,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
             <div className="bg-rose-900 text-white px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-300" />
-                <h3 className="font-bold text-sm">ডেলিভারি চালান ইতিহাস ডিলিট নিশ্চিতকরণ</h3>
+                <h3 className="font-bold text-sm">{tr('ডেলিভারি চালান ইতিহাস ডিলিট নিশ্চিতকরণ', 'Confirm Delivery History Delete')}</h3>
               </div>
               <button
                 type="button"
@@ -2328,12 +2400,16 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
 
             <div className="p-4 space-y-3">
               <p className="text-slate-700 leading-relaxed font-medium">
-                আপনি কি নিশ্চিতভাবে ডেলিভারি চালান <strong>{deleteDeliveryHistoryTarget.challanNo}</strong> (ইনভয়েস{' '}
-                <strong>#{deleteDeliveryHistoryTarget.invoiceNo}</strong>, গ্রাহক:{' '}
-                <strong>{deleteDeliveryHistoryTarget.custName}</strong>) ইতিহাস থেকে স্থায়ীভাবে মুছে ফেলতে চান?
+                {tr(
+                  `আপনি কি নিশ্চিতভাবে ডেলিভারি চালান ${deleteDeliveryHistoryTarget.challanNo} (ইনভয়েস #${deleteDeliveryHistoryTarget.invoiceNo}, গ্রাহক: ${deleteDeliveryHistoryTarget.custName}) ইতিহাস থেকে স্থায়ীভাবে মুছে ফেলতে চান?`,
+                  `Are you sure you want to permanently delete delivery challan ${deleteDeliveryHistoryTarget.challanNo} (Invoice #${deleteDeliveryHistoryTarget.invoiceNo}, Customer: ${deleteDeliveryHistoryTarget.custName}) from history?`
+                )}
               </p>
               <div className="bg-amber-50 border border-amber-200 rounded p-2.5 text-[11px] text-amber-900">
-                সতর্কতা: এটি মুছে ফেললে এই চালানের ডেলিভারি করা পণ্যের স্টক পুনরায় গোডাউন স্টকে যোগ হবে এবং ইনভয়েসের ডেলিভারি স্ট্যাটাস আপডেট হবে।
+                {tr(
+                  'সতর্কতা: এটি মুছে ফেললে এই চালানের ডেলিভারি করা পণ্যের স্টক পুনরায় গোডাউন স্টকে যোগ হবে এবং ইনভয়েসের ডেলিভারি স্ট্যাটাস আপডেট হবে।',
+                  'Warning: Deleting this will restore the dispatched product stock back into warehouse inventory and update the invoice delivery status.'
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
@@ -2342,7 +2418,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   onClick={() => setDeleteDeliveryHistoryTarget(null)}
                   className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer transition"
                 >
-                  বাতিল
+                  {tr('বাতিল', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -2350,7 +2426,7 @@ export const StockInventoryView: React.FC<StockInventoryViewProps> = ({
                   className="px-4 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  হ্যাঁ, ডিলিট করুন
+                  {tr('হ্যাঁ, ডিলিট করুন', 'Yes, Delete')}
                 </button>
               </div>
             </div>

@@ -17,6 +17,7 @@ import {
   renderSmsTemplate,
 } from '../utils/smsUtils';
 import { formatMoney } from '../utils/numberWords';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   MessageSquare,
   Send,
@@ -53,6 +54,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
   onClose,
   onLogsCreated,
 }) => {
+  const { tr } = useLanguage();
   const isBulk = (request?.recipients?.length || 0) > 1 || request?.triggerType === 'bulk';
 
   const matchingTemplates = useMemo(() => {
@@ -199,7 +201,10 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
     if (!smsSettings.smsEnabled) {
       setSendResultBanner({
         type: 'error',
-        text: 'সিস্টেম SMS গেটওয়ে বন্ধ (OFF) আছে। SMS Center > Gateway Settings থেকে চালু করুন।',
+        text: tr(
+          'সিস্টেম SMS গেটওয়ে বন্ধ (OFF) আছে। SMS Center > Gateway Settings থেকে চালু করুন।',
+          'System SMS gateway is turned OFF. Please enable it from SMS Center > Gateway Settings.'
+        ),
       });
       return;
     }
@@ -223,12 +228,15 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
       if (log.status === 'SENT' || log.status === 'DELIVERED') {
         setSendResultBanner({
           type: 'success',
-          text: `SMS সফলভাবে পাঠানো হয়েছে! (${log.deliveryStatus} | রশিদ #${log.id} | খরচ: ৳ ${formatMoney(log.cost)})`,
+          text: tr(
+            `SMS সফলভাবে পাঠানো হয়েছে! (${log.deliveryStatus} | রশিদ #${log.id} | খরচ: ৳ ${formatMoney(log.cost)})`,
+            `SMS sent successfully! (${log.deliveryStatus} | Receipt #${log.id} | Cost: ৳ ${formatMoney(log.cost)})`
+          ),
         });
       } else {
         setSendResultBanner({
           type: log.status === 'SKIPPED_DUPLICATE' || log.status === 'SKIPPED_OPT_OUT' ? 'warning' : 'error',
-          text: log.error || 'SMS পাঠানো যায়নি।',
+          text: log.error || tr('SMS পাঠানো যায়নি।', 'Failed to send SMS.'),
         });
       }
     } finally {
@@ -240,7 +248,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
     if (!smsSettings.smsEnabled) {
       setSendResultBanner({
         type: 'error',
-        text: 'সিস্টেম SMS গেটওয়ে বন্ধ (OFF) আছে।',
+        text: tr('সিস্টেম SMS গেটওয়ে বন্ধ (OFF) আছে।', 'System SMS gateway is turned OFF.'),
       });
       return;
     }
@@ -268,12 +276,15 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
       setBulkConfirmChecked(false);
       setSendResultBanner({
         type: result.sentCount > 0 ? 'success' : 'warning',
-        text: `বাল্ক SMS সম্পন্ন: পাঠানো হয়েছে ${result.sentCount} টি, ব্যর্থ ${result.failedCount} টি, ডুপ্লিকেট বাদ ${result.duplicateCount} টি, Opt-out বাদ ${result.optOutCount} টি। মোট খরচ: ৳ ${formatMoney(result.totalCost)}`,
+        text: tr(
+          `বাল্ক SMS সম্পন্ন: পাঠানো হয়েছে ${result.sentCount} টি, ব্যর্থ ${result.failedCount} টি, ডুপ্লিকেট বাদ ${result.duplicateCount} টি, Opt-out বাদ ${result.optOutCount} টি। মোট খরচ: ৳ ${formatMoney(result.totalCost)}`,
+          `Bulk SMS complete: Sent ${result.sentCount}, Failed ${result.failedCount}, Duplicate skipped ${result.duplicateCount}, Opt-out skipped ${result.optOutCount}. Total Cost: ৳ ${formatMoney(result.totalCost)}`
+        ),
       });
     } catch (err) {
       setSendResultBanner({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Bulk SMS পাঠানো ব্যর্থ হয়েছে।',
+        text: err instanceof Error ? err.message : tr('Bulk SMS পাঠানো ব্যর্থ হয়েছে।', 'Failed to send Bulk SMS.'),
       });
     } finally {
       setIsSending(false);
@@ -292,10 +303,14 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
             <div className="min-w-0">
               <h3 className="font-bold text-sm truncate">
                 {request.title ||
-                  (isBulk ? 'বাল্ক SMS প্রিভিউ ও প্রেরণ (Bulk SMS)' : 'SMS প্রিভিউ ও প্রেরণ (Send SMS)')}
+                  (isBulk
+                    ? tr('বাল্ক SMS প্রিভিউ ও প্রেরণ (Bulk SMS)', 'Bulk SMS Preview & Send')
+                    : tr('SMS প্রিভিউ ও প্রেরণ (Send SMS)', 'SMS Preview & Send'))}
               </h3>
               <p className="text-[10px] text-slate-400 truncate">
-                সক্রিয় গেটওয়ে: <span className="text-emerald-300 font-mono uppercase">{smsSettings.activeProvider}</span> | Sender ID: <span className="font-mono">{smsSettings.senderId || 'DEFAULT'}</span>
+                {tr('সক্রিয় গেটওয়ে:', 'Active Gateway:')}{' '}
+                <span className="text-emerald-300 font-mono uppercase">{smsSettings.activeProvider}</span> | Sender ID:{' '}
+                <span className="font-mono">{smsSettings.senderId || 'DEFAULT'}</span>
               </p>
             </div>
           </div>
@@ -314,7 +329,12 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
           {!smsSettings.smsEnabled && (
             <div className="bg-rose-50 border border-rose-300 text-rose-800 rounded-lg p-2.5 flex items-center gap-2 font-semibold">
               <Ban className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>সতর্কতা: SMS গেটওয়ে বর্তমানে বন্ধ (OFF) আছে। পাঠাতে চাইলে SMS Center &gt; Gateway Settings থেকে চালু করুন।</span>
+              <span>
+                {tr(
+                  'সতর্কতা: SMS গেটওয়ে বর্তমানে বন্ধ (OFF) আছে। পাঠাতে চাইলে SMS Center > Gateway Settings থেকে চালু করুন।',
+                  'Warning: SMS gateway is currently OFF. Enable it from SMS Center > Gateway Settings to send.'
+                )}
+              </span>
             </div>
           )}
 
@@ -322,31 +342,31 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
           {!isBulk && sampleRecipient ? (
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
-                <span className="text-slate-500 block text-[10px]">গ্রাহকের নাম (Customer):</span>
+                <span className="text-slate-500 block text-[10px]">{tr('গ্রাহকের নাম (Customer):', 'Customer Name:')}</span>
                 <span className="font-bold text-slate-900">{sampleRecipient.custName}</span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px]">মোবাইল নম্বর (Phone):</span>
+                <span className="text-slate-500 block text-[10px]">{tr('মোবাইল নম্বর (Phone):', 'Mobile Number:')}</span>
                 <span className={`font-mono font-bold ${sampleRecipient.phoneValid ? 'text-emerald-800' : 'text-rose-700'}`}>
-                  {sampleRecipient.phone || 'নম্বর নেই'}{' '}
+                  {sampleRecipient.phone || tr('নম্বর নেই', 'No number')}{' '}
                   {sampleRecipient.phoneValid && sampleRecipient.normalizedPhone
                     ? `(${sampleRecipient.normalizedPhone})`
                     : ''}
                 </span>
               </div>
               <div>
-                <span className="text-slate-500 block text-[10px]">সম্মতি ও অবস্থা (Consent):</span>
+                <span className="text-slate-500 block text-[10px]">{tr('সম্মতি ও অবস্থা (Consent):', 'Consent Status:')}</span>
                 {sampleRecipient.smsOptOut ? (
                   <span className="inline-block px-2 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 rounded font-bold text-[10px]">
-                    Opt-Out (SMS বন্ধ)
+                    {tr('Opt-Out (SMS বন্ধ)', 'Opt-Out (SMS Blocked)')}
                   </span>
                 ) : sampleRecipient.consentBlocked ? (
                   <span className="inline-block px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded font-bold text-[10px]">
-                    সম্মতি (Consent) প্রয়োজন
+                    {tr('সম্মতি (Consent) প্রয়োজন', 'Consent Required')}
                   </span>
                 ) : (
                   <span className="inline-block px-2 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded font-bold text-[10px]">
-                    SMS অনুমোদিত
+                    {tr('SMS অনুমোদিত', 'SMS Permitted')}
                   </span>
                 )}
               </div>
@@ -356,25 +376,25 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-slate-800 flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-emerald-700" />
-                  নির্বাচিত প্রাপক: {summaryStats.total} জন
+                  {tr(`নির্বাচিত প্রাপক: ${summaryStats.total} জন`, `Selected Recipients: ${summaryStats.total}`)}
                 </span>
                 <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
                   <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
-                    যোগ্য: {summaryStats.eligibleCount}
+                    {tr(`যোগ্য: ${summaryStats.eligibleCount}`, `Eligible: ${summaryStats.eligibleCount}`)}
                   </span>
                   {summaryStats.optOutCount > 0 && (
                     <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200">
-                      Opt-Out/সম্মতি নেই: {summaryStats.optOutCount}
+                      {tr(`Opt-Out/সম্মতি নেই: ${summaryStats.optOutCount}`, `Opt-Out/No Consent: ${summaryStats.optOutCount}`)}
                     </span>
                   )}
                   {summaryStats.invalidPhoneCount > 0 && (
                     <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                      ভুল নম্বর: {summaryStats.invalidPhoneCount}
+                      {tr(`ভুল নম্বর: ${summaryStats.invalidPhoneCount}`, `Invalid Phone: ${summaryStats.invalidPhoneCount}`)}
                     </span>
                   )}
                   {summaryStats.duplicateCount > 0 && (
                     <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-800 border border-slate-300">
-                      ডুপ্লিকেট বাদ: {summaryStats.duplicateCount}
+                      {tr(`ডুপ্লিকেট বাদ: ${summaryStats.duplicateCount}`, `Duplicates Skipped: ${summaryStats.duplicateCount}`)}
                     </span>
                   )}
                 </div>
@@ -389,20 +409,22 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
                       {r.smsOptOut ? (
                         <span className="text-rose-600 font-bold">Opt-Out</span>
                       ) : r.consentBlocked ? (
-                        <span className="text-amber-600 font-bold">No Consent</span>
+                        <span className="text-amber-600 font-bold">{tr('সম্মতি নেই', 'No Consent')}</span>
                       ) : !r.phoneValid ? (
-                        <span className="text-rose-600 font-bold">অবৈধ নম্বর</span>
+                        <span className="text-rose-600 font-bold">{tr('অবৈধ নম্বর', 'Invalid Phone')}</span>
                       ) : r.dupLog ? (
-                        <span className="text-amber-700 font-bold">Duplicate</span>
+                        <span className="text-amber-700 font-bold">{tr('ডুপ্লিকেট', 'Duplicate')}</span>
                       ) : (
-                        <span className="text-emerald-700 font-bold">Ready (বাকি: ৳ {formatMoney(r.dueAmount || 0)})</span>
+                        <span className="text-emerald-700 font-bold">
+                          {tr(`প্রস্তুত (বাকি: ৳ ${formatMoney(r.dueAmount || 0)})`, `Ready (Due: ৳ ${formatMoney(r.dueAmount || 0)})`)}
+                        </span>
                       )}
                     </span>
                   </div>
                 ))}
                 {enrichedRecipients.length > 50 && (
                   <div className="py-1 text-center text-slate-400">
-                    ... এবং আরও {enrichedRecipients.length - 50} জন প্রাপক
+                    {tr(`... এবং আরও ${enrichedRecipients.length - 50} জন প্রাপক`, `... and ${enrichedRecipients.length - 50} more recipients`)}
                   </div>
                 )}
               </div>
@@ -412,7 +434,9 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
           {/* Template Selector & Placeholders */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">SMS টেমপ্লেট বাছুন (Template):</label>
+              <label className="block text-slate-700 font-bold mb-1">
+                {tr('SMS টেমপ্লেট বাছুন (Template):', 'Select SMS Template:')}
+              </label>
               <select
                 value={selectedTemplateId}
                 onChange={(e) => handleTemplateSelect(e.target.value)}
@@ -427,7 +451,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
             </div>
             <div>
               <label className="block text-slate-700 font-bold mb-1">
-                স্বয়ংক্রিয় ভেরিয়েবল যোগ করুন (Variables):
+                {tr('স্বয়ংক্রিয় ভেরিয়েবল যোগ করুন (Variables):', 'Insert Dynamic Variables:')}
               </label>
               <div className="flex flex-wrap gap-1">
                 {SMS_TEMPLATE_PLACEHOLDERS.slice(0, 5).map((ph) => (
@@ -451,8 +475,8 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
               <label className="text-slate-700 font-bold flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
                 {isBulk
-                  ? 'SMS টেমপ্লেট টেক্সট (প্রতি গ্রাহকের নাম ও বাকি স্বয়ংক্রিয়ভাবে বসবে):'
-                  : 'SMS মেসেজ (বাংলা ও ইংরেজি Unicode সাপোর্টেড):'}
+                  ? tr('SMS টেমপ্লেট টেক্সট (প্রতি গ্রাহকের নাম ও বাকি স্বয়ংক্রিয়ভাবে বসবে):', 'SMS Template Text (customer name & due will auto-fill):')
+                  : tr('SMS মেসেজ (বাংলা ও ইংরেজি Unicode সাপোর্টেড):', 'SMS Message (Bangla & English Unicode supported):')}
               </label>
               <div className="flex items-center gap-2 text-[11px] font-mono">
                 <span
@@ -465,10 +489,10 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
                   {sampleMetrics.encodingLabel}
                 </span>
                 <span className="text-slate-600">
-                  {sampleMetrics.charCount} অক্ষর | {sampleMetrics.parts} পার্ট
+                  {sampleMetrics.charCount} {tr('অক্ষর', 'chars')} | {sampleMetrics.parts} {tr('পার্ট', 'part(s)')}
                 </span>
                 <span className="text-emerald-800 font-bold">
-                  খরচ: ৳ {formatMoney(isBulk ? summaryStats.totalEstimatedCost : sampleMetrics.estimatedCost)}
+                  {tr('খরচ:', 'Est. Cost:')} ৳ {formatMoney(isBulk ? summaryStats.totalEstimatedCost : sampleMetrics.estimatedCost)}
                 </span>
               </div>
             </div>
@@ -477,7 +501,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
               rows={4}
               value={templateBody}
               onChange={(e) => setTemplateBody(e.target.value)}
-              placeholder="এখানে বাংলা বা ইংরেজি SMS লিখুন..."
+              placeholder={tr('এখানে বাংলা বা ইংরেজি SMS লিখুন...', 'Type Bangla or English SMS here...')}
               className="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-slate-900 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
@@ -487,16 +511,17 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
             <div className="flex items-center justify-between">
               <span className="font-bold text-emerald-900 flex items-center gap-1.5">
                 <Eye className="w-4 h-4 text-emerald-700" />
-                লাইভ SMS প্রিভিউ {isBulk && sampleRecipient ? `(নমুনা: ${sampleRecipient.custName})` : ''}
+                {tr('লাইভ SMS প্রিভিউ', 'Live SMS Preview')}{' '}
+                {isBulk && sampleRecipient ? tr(`(নমুনা: ${sampleRecipient.custName})`, `(Sample: ${sampleRecipient.custName})`) : ''}
               </span>
               {sampleRecipient && (
                 <span className="text-[10px] font-mono text-emerald-800">
-                  মোট বিল: ৳{formatMoney(sampleRecipient.totalAmount || 0)} | জমা: ৳{formatMoney(sampleRecipient.paidAmount || 0)} | বাকি: ৳{formatMoney(sampleRecipient.dueAmount || 0)}
+                  {tr('মোট বিল:', 'Total:')} ৳{formatMoney(sampleRecipient.totalAmount || 0)} | {tr('জমা:', 'Paid:')} ৳{formatMoney(sampleRecipient.paidAmount || 0)} | {tr('বাকি:', 'Due:')} ৳{formatMoney(sampleRecipient.dueAmount || 0)}
                 </span>
               )}
             </div>
             <div className="bg-white border border-emerald-200 rounded p-2.5 text-slate-900 whitespace-pre-wrap text-xs leading-relaxed font-medium">
-              {samplePreviewText || '(মেসেজ খালি)'}
+              {samplePreviewText || tr('(মেসেজ খালি)', '(Empty message)')}
             </div>
           </div>
 
@@ -505,7 +530,11 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
             <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-lg p-2.5 flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div className="text-[11px]">
-                <strong>ডুপ্লিকেট SMS সতর্কতা:</strong> এই গ্রাহকের নম্বরে ({sampleRecipient.phone}) একই মেসেজ {sampleRecipient.dupLog.date}-এ পাঠানো হয়েছিল। ডুপ্লিকেট প্রতিরোধ সিস্টেম এটি স্বয়ংক্রিয়ভাবে ব্লক করবে।
+                <strong>{tr('ডুপ্লিকেট SMS সতর্কতা:', 'Duplicate SMS Warning:')}</strong>{' '}
+                {tr(
+                  `এই গ্রাহকের নম্বরে (${sampleRecipient.phone}) একই মেসেজ ${sampleRecipient.dupLog.date}-এ পাঠানো হয়েছিল। ডুপ্লিকেট প্রতিরোধ সিস্টেম এটি স্বয়ংক্রিয়ভাবে ব্লক করবে।`,
+                  `An identical message was already sent to ${sampleRecipient.phone} on ${sampleRecipient.dupLog.date}. Duplicate protection will block resending.`
+                )}
               </div>
             </div>
           )}
@@ -517,14 +546,18 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <div className="font-bold text-xs">
-                    বাল্ক SMS পাঠানোর চূড়ান্ত নিশ্চিতকরণ (Bulk Send Confirmation)
+                    {tr('বাল্ক SMS পাঠানোর চূড়ান্ত নিশ্চিতকরণ (Bulk Send Confirmation)', 'Final Bulk SMS Send Confirmation')}
                   </div>
                   <p className="text-[11px]">
-                    আপনি <strong>{summaryStats.eligibleCount} জন</strong> যোগ্য গ্রাহককে মোট{' '}
-                    <strong>{summaryStats.totalParts} টি SMS পার্ট</strong> পাঠাতে যাচ্ছেন। আনুমানিক মোট খরচ:{' '}
-                    <strong className="text-rose-700">৳ {formatMoney(summaryStats.totalEstimatedCost)}</strong>।
+                    {tr(
+                      `আপনি ${summaryStats.eligibleCount} জন যোগ্য গ্রাহককে মোট ${summaryStats.totalParts} টি SMS পার্ট পাঠাতে যাচ্ছেন। আনুমানিক মোট খরচ: ৳ ${formatMoney(summaryStats.totalEstimatedCost)}।`,
+                      `You are about to send ${summaryStats.totalParts} SMS part(s) to ${summaryStats.eligibleCount} eligible customer(s). Estimated cost: ৳ ${formatMoney(summaryStats.totalEstimatedCost)}.`
+                    )}
                     {(summaryStats.optOutCount > 0 || summaryStats.duplicateCount > 0) &&
-                      ` (${summaryStats.optOutCount} জন Opt-out এবং ${summaryStats.duplicateCount} টি ডুপ্লিকেট স্বয়ংক্রিয়ভাবে বাদ যাবে।)`}
+                      tr(
+                        ` (${summaryStats.optOutCount} জন Opt-out এবং ${summaryStats.duplicateCount} টি ডুপ্লিকেট স্বয়ংক্রিয়ভাবে বাদ যাবে।)`,
+                        ` (${summaryStats.optOutCount} Opt-out and ${summaryStats.duplicateCount} duplicate(s) will be skipped.)`
+                      )}
                   </p>
                 </div>
               </div>
@@ -535,7 +568,12 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
                   onChange={(e) => setBulkConfirmChecked(e.target.checked)}
                   className="w-4 h-4 accent-emerald-700"
                 />
-                <span>হ্যাঁ, আমি প্রিভিউ ও খরচ যাচাই করেছি এবং Bulk SMS পাঠাতে নিশ্চিত করছি।</span>
+                <span>
+                  {tr(
+                    'হ্যাঁ, আমি প্রিভিউ ও খরচ যাচাই করেছি এবং Bulk SMS পাঠাতে নিশ্চিত করছি।',
+                    'Yes, I have verified the preview and estimated cost and confirm sending Bulk SMS.'
+                  )}
+                </span>
               </label>
             </div>
           )}
@@ -564,7 +602,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
         {/* Footer */}
         <div className="px-4 py-3 bg-slate-100 border-t border-slate-300 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="text-[11px] text-slate-600">
-            পাঠাচ্ছেন: <strong>{currentUser.name}</strong>
+            {tr('পাঠাচ্ছেন:', 'Sent by:')} <strong>{currentUser.name}</strong>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -572,7 +610,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
               onClick={onClose}
               className="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-bold cursor-pointer transition"
             >
-              বন্ধ করুন
+              {tr('বন্ধ করুন', 'Close')}
             </button>
 
             {!isBulk ? (
@@ -583,7 +621,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
                 className="px-5 py-2 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
-                {isSending ? 'পাঠানো হচ্ছে...' : 'এখনই SMS পাঠান'}
+                {isSending ? tr('পাঠানো হচ্ছে...', 'Sending...') : tr('এখনই SMS পাঠান', 'Send SMS Now')}
               </button>
             ) : !bulkConfirmStep ? (
               <button
@@ -593,7 +631,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
                 className="px-5 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
-                Bulk SMS পাঠান ({summaryStats.eligibleCount} জন)
+                {tr(`Bulk SMS পাঠান (${summaryStats.eligibleCount} জন)`, `Send Bulk SMS (${summaryStats.eligibleCount})`)}
               </button>
             ) : (
               <button
@@ -603,7 +641,7 @@ export const SmsComposerModal: React.FC<SmsComposerModalProps> = ({
                 className="px-5 py-2 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                {isSending ? 'Bulk SMS পাঠানো হচ্ছে...' : 'নিশ্চিত করুন ও পাঠান'}
+                {isSending ? tr('Bulk SMS পাঠানো হচ্ছে...', 'Sending Bulk SMS...') : tr('নিশ্চিত করুন ও পাঠান', 'Confirm & Send')}
               </button>
             )}
           </div>

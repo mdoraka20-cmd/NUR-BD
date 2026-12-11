@@ -4,6 +4,7 @@ import { StorageService, defaultPaymentMethods } from '../services/storage';
 import { FirestoreSyncService } from '../services/firestoreSync';
 import { formatMoney, parseNum, getTodayLocalDateStr, getNowLocalTimeStr } from '../utils/numberWords';
 import { Receipt, Search, Printer, Trash2, Check, RotateCcw, X, Plus, MessageSquare } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface PayReceiptViewProps {
   customers: Customer[];
@@ -22,13 +23,6 @@ interface PayReceiptViewProps {
   onOpenSmsComposer?: (req: SmsComposeRequest) => void;
 }
 
-const getMethodDisplayLabel = (m: string): string => {
-  if (m === 'Cash') return 'Cash (নগদ)';
-  if (m === 'Bank') return 'Bank (ব্যাংক)';
-  if (m === 'Bkash') return 'bKash (বিকাশ)';
-  return m;
-};
-
 export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
   customers,
   payments,
@@ -45,6 +39,13 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
   onRequireAdminAuth,
   onOpenSmsComposer,
 }) => {
+  const { tr } = useLanguage();
+  const getMethodDisplayLabel = (m: string): string => {
+    if (m === 'Cash') return tr('Cash (নগদ)', 'Cash');
+    if (m === 'Bank') return tr('Bank (ব্যাংক)', 'Bank');
+    if (m === 'Bkash') return tr('bKash (বিকাশ)', 'bKash');
+    return m;
+  };
   const canSendSms = currentUser?.role !== 'staff' || permissions?.canSendSms !== false;
   const [selectedCust, setSelectedCust] = useState<Customer | null>(null);
   const [payDate, setPayDate] = useState<string>(() => getTodayLocalDateStr());
@@ -160,7 +161,10 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
   const handleAddMethod = () => {
     const trimmed = newMethodName.trim();
     if (!trimmed) {
-      setStatusMsg({ text: 'নতুন পেমেন্ট মেথডের নাম লিখুন (যেমন: Nagad, Rocket, Cheque)।', type: 'error' });
+      setStatusMsg({
+        text: tr('নতুন পেমেন্ট মেথডের নাম লিখুন (যেমন: Nagad, Rocket, Cheque)।', 'Enter new payment method name (e.g. Nagad, Rocket, Cheque).'),
+        type: 'error',
+      });
       return;
     }
     const { updated, added, matchedName } = StorageService.addPaymentMethod(trimmed);
@@ -170,9 +174,15 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
     setNewMethodName('');
     if (added) {
       FirestoreSyncService.syncMetadataLists(undefined, undefined, undefined, updated).catch(console.error);
-      setStatusMsg({ text: `নতুন পেমেন্ট মেথড "${matchedName}" যোগ করা হয়েছে।`, type: 'success' });
+      setStatusMsg({
+        text: tr(`নতুন পেমেন্ট মেথড "${matchedName}" যোগ করা হয়েছে।`, `New payment method "${matchedName}" added.`),
+        type: 'success',
+      });
     } else {
-      setStatusMsg({ text: `"${matchedName}" মেথডটি আগে থেকেই তালিকায় আছে ও নির্বাচিত করা হয়েছে।`, type: 'success' });
+      setStatusMsg({
+        text: tr(`"${matchedName}" মেথডটি আগে থেকেই তালিকায় আছে ও নির্বাচিত করা হয়েছে।`, `"${matchedName}" already exists and is now selected.`),
+        type: 'success',
+      });
     }
     setTimeout(() => setStatusMsg(null), 3500);
   };
@@ -185,19 +195,25 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
       setMethod('Cash');
     }
     FirestoreSyncService.syncMetadataLists(undefined, undefined, undefined, updated).catch(console.error);
-    setStatusMsg({ text: `পেমেন্ট মেথড "${m}" তালিকা থেকে সরানো হয়েছে।`, type: 'success' });
+    setStatusMsg({
+      text: tr(`পেমেন্ট মেথড "${m}" তালিকা থেকে সরানো হয়েছে।`, `Payment method "${m}" removed.`),
+      type: 'success',
+    });
     setTimeout(() => setStatusMsg(null), 3500);
   };
 
   const handleSave = (print: boolean) => {
     if (!selectedCust) {
-      setStatusMsg({ text: 'গ্রাহক বাছাই করুন।', type: 'error' });
+      setStatusMsg({ text: tr('গ্রাহক বাছাই করুন।', 'Please select a customer.'), type: 'error' });
       return;
     }
     const amtVal = parseNum(amount);
     const discVal = parseNum(discount);
     if (amtVal < 0 || discVal < 0 || (amtVal <= 0 && discVal <= 0)) {
-      setStatusMsg({ text: 'জমার সঠিক পরিমাণ অথবা ডিসকাউন্ট দিন।', type: 'error' });
+      setStatusMsg({
+        text: tr('জমার সঠিক পরিমাণ অথবা ডিসকাউন্ট দিন।', 'Please enter a valid payment amount or discount.'),
+        type: 'error',
+      });
       return;
     }
 
@@ -210,6 +226,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
       discount: discVal > 0 ? discVal : 0,
       method: method || 'Cash',
       remark: remark.trim(),
+      preparedBy: currentUser?.name || StorageService.getCurrentUser().name,
     };
 
     onSavePayment(newPayment, print);
@@ -217,7 +234,10 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
     setAmount('');
     setDiscount('');
     setRemark('');
-    setStatusMsg({ text: `রশিদ #${newPayment.id} সফলভাবে সংরক্ষিত হয়েছে!`, type: 'success' });
+    setStatusMsg({
+      text: tr(`রশিদ #${newPayment.id} সফলভাবে সংরক্ষিত হয়েছে!`, `Receipt #${newPayment.id} saved successfully!`),
+      type: 'success',
+    });
     setTimeout(() => setStatusMsg(null), 5000);
   };
 
@@ -228,7 +248,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
     const prevPlusPaid = Math.max(0, liveBalance + p.amount + (p.discount || 0));
     onOpenSmsComposer({
       triggerType: 'payment',
-      title: `জমা রশিদ #${p.id} — SMS পাঠান`,
+      title: tr(`জমা রশিদ #${p.id} — SMS পাঠান`, `Receipt #${p.id} — Send SMS`),
       recipients: [
         {
           custId: p.custId,
@@ -253,14 +273,16 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
         <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
           <Receipt className="w-5 h-5 text-emerald-700" />
           <h3 className="font-bold text-sm text-slate-800">
-            টাকা জমা ও মানি রিসিট (Pay Receipt Entry)
+            {tr('টাকা জমা ও মানি রিসিট (Pay Receipt Entry)', 'Payment Receipt Entry')}
           </h3>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Customer select */}
           <div className="space-y-1">
-            <label className="block text-slate-700 font-semibold">গ্রাহক নির্বাচন (Customer) : *</label>
+            <label className="block text-slate-700 font-semibold">
+              {tr('গ্রাহক নির্বাচন (Customer) : *', 'Select Customer : *')}
+            </label>
             <div className="flex gap-2">
               <select
                 value={selectedCust ? selectedCust.id : ''}
@@ -270,12 +292,12 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                 }}
                 className="flex-1 bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 font-medium"
               >
-                <option value="">-- গ্রাহক বাছুন --</option>
+                <option value="">{tr('-- গ্রাহক বাছুন --', '-- Select Customer --')}</option>
                 {customers.map((c) => {
                   const dueBal = customerDueMap.get(c.id) ?? 0;
                   return (
                     <option key={c.id} value={c.id}>
-                      {c.name} ({c.phone || c.address}) — বাকি: ৳ {formatMoney(dueBal)}
+                      {c.name} ({c.phone || c.address}) — {tr('বাকি:', 'Due:')} ৳ {formatMoney(dueBal)}
                     </option>
                   );
                 })}
@@ -283,7 +305,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenCustomerPicker}
-                title="গ্রাহক তালিকা থেকে বাছুন"
+                title={tr('গ্রাহক তালিকা থেকে বাছুন', 'Pick from customer list')}
                 className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer transition shadow-xs"
               >
                 ...
@@ -293,7 +315,9 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
 
           {/* Current balance display */}
           <div className="space-y-1">
-            <label className="block text-slate-700 font-semibold">বর্তমান বাকি (Current Due) :</label>
+            <label className="block text-slate-700 font-semibold">
+              {tr('বর্তমান বাকি (Current Due) :', 'Current Due :')}
+            </label>
             <div
               className={`border rounded px-3 py-1.5 font-mono font-bold text-sm flex items-center justify-between ${
                 selectedCust && currentDue <= 0
@@ -304,7 +328,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
               <span>{selectedCust ? `৳ ${formatMoney(currentDue)}` : '—'}</span>
               {selectedCust && (
                 <span className="text-[10px] font-sans font-semibold opacity-80">
-                  {currentDue > 0 ? 'বকেয়া আছে' : currentDue < 0 ? 'অগ্রিম জমা' : 'পরিশোধিত'}
+                  {currentDue > 0 ? tr('বকেয়া আছে', 'Due Pending') : currentDue < 0 ? tr('অগ্রিম জমা', 'Advance Paid') : tr('পরিশোধিত', 'Settled')}
                 </span>
               )}
             </div>
@@ -312,7 +336,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
 
           {/* Date */}
           <div className="space-y-1">
-            <label className="block text-slate-700 font-semibold">জমার তারিখ (Date) :</label>
+            <label className="block text-slate-700 font-semibold">{tr('জমার তারিখ (Date) :', 'Payment Date :')}</label>
             <input
               type="date"
               value={payDate}
@@ -324,7 +348,9 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
           {/* Amount, Discount & Method */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="space-y-1">
-              <label className="block text-slate-700 font-semibold">জমার পরিমাণ (Amount ৳) : *</label>
+              <label className="block text-slate-700 font-semibold">
+                {tr('জমার পরিমাণ (Amount ৳) : *', 'Amount (৳) : *')}
+              </label>
               <input
                 type="number"
                 step="any"
@@ -337,7 +363,9 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
             </div>
 
             <div className="space-y-1">
-              <label className="block text-slate-700 font-semibold">ডিসকাউন্ট / ছাড় (Discount ৳) :</label>
+              <label className="block text-slate-700 font-semibold">
+                {tr('ডিসকাউন্ট / ছাড় (Discount ৳) :', 'Discount (৳) :')}
+              </label>
               <input
                 type="number"
                 step="any"
@@ -351,15 +379,15 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
 
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-1">
-                <label className="block text-slate-700 font-semibold">মাধ্যম (Method) :</label>
+                <label className="block text-slate-700 font-semibold">{tr('মাধ্যম (Method) :', 'Method :')}</label>
                 <button
                   type="button"
                   onClick={() => setShowMethodManager((v) => !v)}
                   className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer"
-                  title="নতুন পেমেন্ট মেথড যোগ বা ম্যানেজ করুন"
+                  title={tr('নতুন পেমেন্ট মেথড যোগ বা ম্যানেজ করুন', 'Add or manage payment methods')}
                 >
                   <Plus className="w-3 h-3" />
-                  নতুন মেথড
+                  {tr('নতুন মেথড', 'New Method')}
                 </button>
               </div>
               <select
@@ -381,7 +409,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
             <div className="sm:col-span-2 bg-emerald-50/70 border border-emerald-200 rounded-md p-3 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-emerald-900 text-xs">
-                  পেমেন্ট মেথড যোগ ও ব্যবস্থাপনা (Custom Payment Methods)
+                  {tr('পেমেন্ট মেথড যোগ ও ব্যবস্থাপনা (Custom Payment Methods)', 'Custom Payment Methods')}
                 </span>
                 <button
                   type="button"
@@ -402,7 +430,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                       handleAddMethod();
                     }
                   }}
-                  placeholder="নতুন মেথডের নাম লিখুন (যেমন: Nagad, Rocket, Cheque, Card...)"
+                  placeholder={tr('নতুন মেথডের নাম লিখুন (যেমন: Nagad, Rocket, Cheque, Card...)', 'Enter method name (e.g. Nagad, Rocket, Cheque, Card...)')}
                   className="flex-1 min-w-[200px] bg-white border border-emerald-300 rounded px-2.5 py-1.5 text-slate-900 text-xs"
                 />
                 <button
@@ -411,11 +439,11 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                   className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer transition inline-flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  যোগ করুন
+                  {tr('যোগ করুন', 'Add')}
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-slate-600 font-semibold mr-1">সক্রিয় মেথড:</span>
+                <span className="text-[11px] text-slate-600 font-semibold mr-1">{tr('সক্রিয় মেথড:', 'Active Methods:')}</span>
                 {availableMethods.map((m) => {
                   const isCore = defaultPaymentMethods.some((cm) => cm.toLowerCase() === m.toLowerCase());
                   const isSelectedMethod = method.toLowerCase() === m.toLowerCase();
@@ -439,7 +467,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeleteMethod(m)}
-                          title={`"${m}" মুছুন`}
+                          title={tr(`"${m}" মুছুন`, `Delete "${m}"`)}
                           className={`ml-0.5 cursor-pointer ${
                             isSelectedMethod ? 'text-emerald-100 hover:text-white' : 'text-rose-500 hover:text-rose-700'
                           }`}
@@ -457,28 +485,28 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
           {selectedCust && (
             <div className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
               <span className="text-slate-700">
-                বর্তমান বাকি: <strong className="text-rose-800">৳ {formatMoney(currentDue)}</strong>
+                {tr('বর্তমান বাকি:', 'Current Due:')} <strong className="text-rose-800">৳ {formatMoney(currentDue)}</strong>
               </span>
               <span className="text-emerald-700">
-                (-) জমা: <strong>৳ {formatMoney(enteredAmount)}</strong>
+                (-) {tr('জমা:', 'Paid:')} <strong>৳ {formatMoney(enteredAmount)}</strong>
               </span>
               <span className="text-amber-700">
-                (-) ডিসকাউন্ট: <strong>৳ {formatMoney(enteredDiscount)}</strong>
+                (-) {tr('ডিসকাউন্ট:', 'Discount:')} <strong>৳ {formatMoney(enteredDiscount)}</strong>
               </span>
               <span className="text-rose-800 font-bold">
-                অবশিষ্ট বাকি: ৳ {formatMoney(remainingDuePreview)}
+                {tr('অবশিষ্ট বাকি:', 'Remaining Due:')} ৳ {formatMoney(remainingDuePreview)}
               </span>
             </div>
           )}
 
           {/* Remark */}
           <div className="sm:col-span-2 space-y-1">
-            <label className="block text-slate-700 font-semibold">মন্তব্য (Remark) :</label>
+            <label className="block text-slate-700 font-semibold">{tr('মন্তব্য (Remark) :', 'Remark :')}</label>
             <input
               type="text"
               value={remark}
               onChange={(e) => setRemark(e.target.value)}
-              placeholder="জমার বিবরণ বা মন্তব্য"
+              placeholder={tr('জমার বিবরণ বা মন্তব্য', 'Payment note or remark')}
               className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900"
             />
           </div>
@@ -507,14 +535,14 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
             className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
           >
             <Check className="w-4 h-4" />
-            জমা সংরক্ষণ (Save)
+            {tr('জমা সংরক্ষণ (Save)', 'Save Payment')}
           </button>
           <button
             onClick={() => handleSave(true)}
             className="px-5 py-2 bg-teal-800 hover:bg-teal-700 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
           >
             <Printer className="w-4 h-4" />
-            Save + Print Receipt (রশিদসহ সংরক্ষণ)
+            {tr('রশিদসহ সংরক্ষণ (Save + Print)', 'Save + Print Receipt')}
           </button>
           {onOpenSmsComposer && canSendSms && (lastSavedPayment || selectedPay) && (
             <button
@@ -524,10 +552,10 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                 if (target) handleTriggerPaymentSms(target);
               }}
               className="px-4 py-2 bg-sky-700 hover:bg-sky-600 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
-              title="জমার কনফার্মেশন ও অবশিষ্ট বাকি SMS পাঠান"
+              title={tr('জমার কনফার্মেশন ও অবশিষ্ট বাকি SMS পাঠান', 'Send payment confirmation & due SMS')}
             >
               <MessageSquare className="w-4 h-4" />
-              Send SMS (রশিদ #{(lastSavedPayment || selectedPay)?.id})
+              {tr(`SMS পাঠান (রশিদ #${(lastSavedPayment || selectedPay)?.id})`, `Send SMS (Receipt #${(lastSavedPayment || selectedPay)?.id})`)}
             </button>
           )}
         </div>
@@ -538,16 +566,18 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
         <div className="p-3 bg-slate-50 border-b border-slate-200 space-y-2.5">
           <div className="flex flex-wrap justify-between items-center gap-2">
             <h4 className="font-bold text-slate-800 text-xs">
-              টাকা জমার ইতিহাস (Payment Receipts)
+              {tr('টাকা জমার ইতিহাস (Payment Receipts)', 'Payment Receipts History')}
             </h4>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-600 font-semibold">রশিদ: {filteredPayments.length} টি</span>
+              <span className="text-slate-600 font-semibold">
+                {tr(`রশিদ: ${filteredPayments.length} টি`, `Receipts: ${filteredPayments.length}`)}
+              </span>
               <span className="font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                মোট জমা: ৳ {formatMoney(filteredTotalAmount)}
+                {tr('মোট জমা:', 'Total Paid:')} ৳ {formatMoney(filteredTotalAmount)}
               </span>
               {filteredTotalDiscount > 0 && (
                 <span className="font-mono font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
-                  মোট ডিসকাউন্ট: ৳ {formatMoney(filteredTotalDiscount)}
+                  {tr('মোট ডিসকাউন্ট:', 'Total Discount:')} ৳ {formatMoney(filteredTotalDiscount)}
                 </span>
               )}
             </div>
@@ -560,20 +590,20 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="রশিদ নং, গ্রাহক, মাধ্যম বা মন্তব্য দিয়ে খুঁজুন..."
+                placeholder={tr('রশিদ নং, গ্রাহক, মাধ্যম বা মন্তব্য দিয়ে খুঁজুন...', 'Search by receipt #, customer, method or remark...')}
                 className="w-full bg-white border border-slate-300 rounded pl-8 pr-2 py-1 text-xs text-slate-800"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-slate-600 font-semibold">From:</span>
+              <span className="text-slate-600 font-semibold">{tr('হতে:', 'From:')}</span>
               <input
                 type="date"
                 value={filterDateFrom}
                 onChange={(e) => setFilterDateFrom(e.target.value)}
                 className="bg-white border border-slate-300 rounded px-1.5 py-1 font-mono text-[11px]"
               />
-              <span className="text-slate-600 font-semibold">To:</span>
+              <span className="text-slate-600 font-semibold">{tr('পর্যন্ত:', 'To:')}</span>
               <input
                 type="date"
                 value={filterDateTo}
@@ -593,7 +623,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                 }`}
               >
-                আজকের
+                {tr('আজকের', 'Today')}
               </button>
               <button
                 type="button"
@@ -607,7 +637,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                 }`}
               >
-                সব তারিখ
+                {tr('সব তারিখ', 'All Dates')}
               </button>
               <button
                 type="button"
@@ -617,7 +647,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                   setFilterDateFrom(today);
                   setFilterDateTo(today);
                 }}
-                title="আজকের তারিখে রিসেট করুন"
+                title={tr('আজকের তারিখে রিসেট করুন', "Reset to today's date")}
                 className="p-1 text-slate-600 hover:text-slate-900 border border-slate-300 rounded bg-white cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -630,15 +660,15 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
           <table className="w-full min-w-[700px] text-xs text-left border-collapse">
             <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
               <tr>
-                <th className="p-2 text-center w-16">Receipt</th>
-                <th className="p-2 w-32">তারিখ</th>
-                <th className="p-2">গ্রাহকের নাম</th>
-                <th className="p-2 text-right w-28">জমা (৳)</th>
-                <th className="p-2 text-right w-24">ডিসকাউন্ট (৳)</th>
-                <th className="p-2 text-right w-28">বাকি (Due ৳)</th>
-                <th className="p-2 text-center w-24">মাধ্যম</th>
-                <th className="p-2">মন্তব্য</th>
-                <th className="p-2 text-center w-24">অ্যাকশন</th>
+                <th className="p-2 text-center w-16">{tr('রশিদ', 'Receipt')}</th>
+                <th className="p-2 w-32">{tr('তারিখ', 'Date')}</th>
+                <th className="p-2">{tr('গ্রাহকের নাম', 'Customer Name')}</th>
+                <th className="p-2 text-right w-28">{tr('জমা (৳)', 'Paid (৳)')}</th>
+                <th className="p-2 text-right w-24">{tr('ডিসকাউন্ট (৳)', 'Discount (৳)')}</th>
+                <th className="p-2 text-right w-28">{tr('বাকি (Due ৳)', 'Due (৳)')}</th>
+                <th className="p-2 text-center w-24">{tr('মাধ্যম', 'Method')}</th>
+                <th className="p-2">{tr('মন্তব্য', 'Remark')}</th>
+                <th className="p-2 text-center w-24">{tr('অ্যাকশন', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -680,7 +710,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                               e.stopPropagation();
                               handleTriggerPaymentSms(p);
                             }}
-                            title="জমার SMS পাঠান"
+                            title={tr('জমার SMS পাঠান', 'Send payment SMS')}
                             className="p-1 text-sky-700 hover:text-sky-900 hover:bg-sky-100 rounded cursor-pointer"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
@@ -691,7 +721,7 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                             e.stopPropagation();
                             onReprintPayment(p);
                           }}
-                          title="পুনরায় রশিদ প্রিন্ট"
+                          title={tr('পুনরায় রশিদ প্রিন্ট', 'Reprint receipt')}
                           className="p-1 text-slate-700 hover:text-emerald-700 hover:bg-slate-200 rounded cursor-pointer"
                         >
                           <Printer className="w-3.5 h-3.5" />
@@ -702,15 +732,18 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                             const executeDelete = () => onDeletePayment(p.id);
                             if (onRequireAdminAuth) {
                               onRequireAdminAuth(
-                                `জমা রশিদ #${p.id} মুছে ফেলা`,
+                                tr(`জমা রশিদ #${p.id} মুছে ফেলা`, `Delete Payment Receipt #${p.id}`),
                                 executeDelete,
-                                `গ্রাহক: ${p.custName} | পরিমাণ: ৳ ${formatMoney(p.amount)}${(p.discount || 0) > 0 ? ` | ডিসকাউন্ট: ৳ ${formatMoney(p.discount || 0)}` : ''} | মাধ্যম: ${p.method || 'Cash'}`
+                                tr(
+                                  `গ্রাহক: ${p.custName} | পরিমাণ: ৳ ${formatMoney(p.amount)}${(p.discount || 0) > 0 ? ` | ডিসকাউন্ট: ৳ ${formatMoney(p.discount || 0)}` : ''} | মাধ্যম: ${p.method || 'Cash'}`,
+                                  `Customer: ${p.custName} | Amount: ৳ ${formatMoney(p.amount)}${(p.discount || 0) > 0 ? ` | Discount: ৳ ${formatMoney(p.discount || 0)}` : ''} | Method: ${p.method || 'Cash'}`
+                                )
                               );
                             } else {
                               executeDelete();
                             }
                           }}
-                          title="মুছুন"
+                          title={tr('মুছুন', 'Delete')}
                           className="p-1 text-slate-500 hover:text-rose-700 hover:bg-slate-200 rounded cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -724,8 +757,11 @@ export const PayReceiptView: React.FC<PayReceiptViewProps> = ({
                 <tr>
                   <td colSpan={9} className="p-6 text-center text-slate-400">
                     {payments.length === 0
-                      ? 'কোনো জমা এন্ট্রি নেই'
-                      : 'নির্বাচিত তারিখে কোনো পেমেন্ট রশিদ পাওয়া যায়নি — পুরাতন রশিদ দেখতে From/To তারিখ পরিবর্তন করুন'}
+                      ? tr('কোনো জমা এন্ট্রি নেই', 'No payment entries found')
+                      : tr(
+                          'নির্বাচিত তারিখে কোনো পেমেন্ট রশিদ পাওয়া যায়নি — পুরাতন রশিদ দেখতে From/To তারিখ পরিবর্তন করুন',
+                          'No payment receipts found for the selected dates — adjust From/To dates to view older receipts'
+                        )}
                   </td>
                 </tr>
               )}

@@ -3,6 +3,7 @@ import { Product } from '../types';
 import { StorageService } from '../services/storage';
 import { FirestoreSyncService } from '../services/firestoreSync';
 import { formatMoney, formatQty, formatQty4, parseNum } from '../utils/numberWords';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Package,
   Search,
@@ -38,6 +39,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
   currentUser,
   onRequireAdminAuth,
 }) => {
+  const { tr } = useLanguage();
   const [selectedProd, setSelectedProd] = useState<Product | null>(null);
 
   const [code, setCode] = useState('');
@@ -116,7 +118,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
   const handleAddVendor = (nameToUse?: string) => {
     const target = (nameToUse !== undefined ? nameToUse : newVendorInput).trim();
     if (!target) {
-      alert('অনুগ্রহ করে ভেন্ডর / ব্র্যান্ডের নাম লিখুন।');
+      alert(tr('অনুগ্রহ করে ভেন্ডর / ব্র্যান্ডের নাম লিখুন।', 'Please enter a vendor / brand name.'));
       return;
     }
     const updated = StorageService.addVendor(target);
@@ -124,13 +126,13 @@ export const ProductView: React.FC<ProductViewProps> = ({
     FirestoreSyncService.syncMetadataLists(undefined, updated).catch(console.error);
     setVendor(target);
     setNewVendorInput('');
-    showVendorMsg(`ভেন্ডর "${target}" সফলভাবে যোগ করা হয়েছে!`);
+    showVendorMsg(tr(`ভেন্ডর "${target}" সফলভাবে যোগ করা হয়েছে!`, `Vendor "${target}" added successfully!`));
   };
 
   const handleSaveRenameVendor = (oldName: string) => {
     const trimmedNew = editingVendorNewName.trim();
     if (!trimmedNew) {
-      alert('ভেন্ডরের নতুন নাম দিন।');
+      alert(tr('ভেন্ডরের নতুন নাম দিন।', 'Enter a new vendor name.'));
       return;
     }
     if (trimmedNew.toLowerCase() === oldName.toLowerCase()) {
@@ -149,17 +151,25 @@ export const ProductView: React.FC<ProductViewProps> = ({
     setEditingVendorOriginal(null);
     onProductsReload?.();
     showVendorMsg(
-      `ভেন্ডর "${oldName}" পরিবর্তন করে "${trimmedNew}" করা হয়েছে! ${
-        affectedCount > 0 ? `(${affectedCount} টি পণ্যে স্বয়ংক্রিয়ভাবে আপডেট হয়েছে)` : ''
-      }`
+      tr(
+        `ভেন্ডর "${oldName}" পরিবর্তন করে "${trimmedNew}" করা হয়েছে! ${
+          affectedCount > 0 ? `(${affectedCount} টি পণ্যে স্বয়ংক্রিয়ভাবে আপডেট হয়েছে)` : ''
+        }`,
+        `Vendor "${oldName}" renamed to "${trimmedNew}"! ${
+          affectedCount > 0 ? `(Auto-updated across ${affectedCount} product(s))` : ''
+        }`
+      )
     );
   };
 
   const handleDeleteVendor = (vendorName: string, usageCount: number) => {
     const warningText =
       usageCount > 0
-        ? `"${vendorName}" ভেন্ডরটি ${usageCount} টি পণ্যে ব্যবহৃত হচ্ছে! আপনি কি এটি ভেন্ডর তালিকা থেকে কমাতে/মুছতে চান?`
-        : `"${vendorName}" ভেন্ডরটি তালিকা থেকে মুছে ফেলবেন?`;
+        ? tr(
+            `"${vendorName}" ভেন্ডরটি ${usageCount} টি পণ্যে ব্যবহৃত হচ্ছে! আপনি কি এটি ভেন্ডর তালিকা থেকে কমাতে/মুছতে চান?`,
+            `Vendor "${vendorName}" is used by ${usageCount} product(s)! Remove it from the vendor list?`
+          )
+        : tr(`"${vendorName}" ভেন্ডরটি তালিকা থেকে মুছে ফেলবেন?`, `Delete vendor "${vendorName}" from the list?`);
 
     const executeDelete = () => {
       const updated = StorageService.deleteVendor(vendorName);
@@ -168,11 +178,11 @@ export const ProductView: React.FC<ProductViewProps> = ({
       if (vendor.toLowerCase() === vendorName.toLowerCase()) {
         setVendor('');
       }
-      showVendorMsg(`ভেন্ডর "${vendorName}" তালিকা থেকে মুছে ফেলা হয়েছে!`);
+      showVendorMsg(tr(`ভেন্ডর "${vendorName}" তালিকা থেকে মুছে ফেলা হয়েছে!`, `Vendor "${vendorName}" deleted!`));
     };
 
     if (onRequireAdminAuth) {
-      onRequireAdminAuth(`ভেন্ডর / ব্র্যান্ড '${vendorName}' মুছে ফেলা`, executeDelete, warningText);
+      onRequireAdminAuth(tr(`ভেন্ডর / ব্র্যান্ড '${vendorName}' মুছে ফেলা`, `Delete Vendor / Brand '${vendorName}'`), executeDelete, warningText);
     } else {
       executeDelete();
     }
@@ -181,7 +191,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
   const handleAddCategory = (nameToUse?: string) => {
     const target = (nameToUse !== undefined ? nameToUse : newCategoryInput).trim();
     if (!target) {
-      alert('অনুগ্রহ করে ক্যাটাগরির নাম লিখুন।');
+      alert(tr('অনুগ্রহ করে ক্যাটাগরির নাম লিখুন।', 'Please enter a category name.'));
       return;
     }
     const updated = StorageService.addCategory(target);
@@ -189,13 +199,13 @@ export const ProductView: React.FC<ProductViewProps> = ({
     FirestoreSyncService.syncMetadataLists(updated).catch(console.error);
     setCategory(target);
     setNewCategoryInput('');
-    showCatMsg(`ক্যাটাগরি "${target}" সফলভাবে যোগ করা হয়েছে!`);
+    showCatMsg(tr(`ক্যাটাগরি "${target}" সফলভাবে যোগ করা হয়েছে!`, `Category "${target}" added successfully!`));
   };
 
   const handleSaveRename = (oldName: string) => {
     const trimmedNew = editingCatNewName.trim();
     if (!trimmedNew) {
-      alert('ক্যাটাগরির নতুন নাম দিন।');
+      alert(tr('ক্যাটাগরির নতুন নাম দিন।', 'Enter a new category name.'));
       return;
     }
     if (trimmedNew.toLowerCase() === oldName.toLowerCase()) {
@@ -214,17 +224,25 @@ export const ProductView: React.FC<ProductViewProps> = ({
     setEditingCatOriginal(null);
     onProductsReload?.();
     showCatMsg(
-      `ক্যাটাগরি "${oldName}" পরিবর্তন করে "${trimmedNew}" করা হয়েছে! ${
-        affectedCount > 0 ? `(${affectedCount} টি পণ্যে স্বয়ংক্রিয়ভাবে আপডেট হয়েছে)` : ''
-      }`
+      tr(
+        `ক্যাটাগরি "${oldName}" পরিবর্তন করে "${trimmedNew}" করা হয়েছে! ${
+          affectedCount > 0 ? `(${affectedCount} টি পণ্যে স্বয়ংক্রিয়ভাবে আপডেট হয়েছে)` : ''
+        }`,
+        `Category "${oldName}" renamed to "${trimmedNew}"! ${
+          affectedCount > 0 ? `(Auto-updated across ${affectedCount} product(s))` : ''
+        }`
+      )
     );
   };
 
   const handleDeleteCategory = (catName: string, usageCount: number) => {
     const warningText =
       usageCount > 0
-        ? `"${catName}" ক্যাটাগরিটি ${usageCount} টি পণ্যে ব্যবহৃত হচ্ছে! আপনি কি এটি ক্যাটাগরি তালিকা থেকে কমাতে/মুছতে চান?`
-        : `"${catName}" ক্যাটাগরিটি তালিকা থেকে মুছে ফেলবেন?`;
+        ? tr(
+            `"${catName}" ক্যাটাগরিটি ${usageCount} টি পণ্যে ব্যবহৃত হচ্ছে! আপনি কি এটি ক্যাটাগরি তালিকা থেকে কমাতে/মুছতে চান?`,
+            `Category "${catName}" is used by ${usageCount} product(s)! Remove it from the category list?`
+          )
+        : tr(`"${catName}" ক্যাটাগরিটি তালিকা থেকে মুছে ফেলবেন?`, `Delete category "${catName}" from the list?`);
 
     const executeDelete = () => {
       const updated = StorageService.deleteCategory(catName);
@@ -233,11 +251,11 @@ export const ProductView: React.FC<ProductViewProps> = ({
       if (category.toLowerCase() === catName.toLowerCase()) {
         setCategory('');
       }
-      showCatMsg(`ক্যাটাগরি "${catName}" তালিকা থেকে মুছে ফেলা হয়েছে!`);
+      showCatMsg(tr(`ক্যাটাগরি "${catName}" তালিকা থেকে মুছে ফেলা হয়েছে!`, `Category "${catName}" deleted!`));
     };
 
     if (onRequireAdminAuth) {
-      onRequireAdminAuth(`ক্যাটাগরি '${catName}' মুছে ফেলা`, executeDelete, warningText);
+      onRequireAdminAuth(tr(`ক্যাটাগরি '${catName}' মুছে ফেলা`, `Delete Category '${catName}'`), executeDelete, warningText);
     } else {
       executeDelete();
     }
@@ -303,7 +321,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
 
   const handleSave = () => {
     if (!code.trim()) {
-      alert('Product Code দিন।');
+      alert(tr('Product Code দিন।', 'Please enter a Product Code.'));
       return;
     }
     const nm = name.trim();
@@ -311,12 +329,12 @@ export const ProductView: React.FC<ProductViewProps> = ({
       (p) => p.name.toLowerCase() === nm.toLowerCase() && (!selectedProd || p.id !== selectedProd.id)
     );
     if (duplicate) {
-      alert('এই নামে পণ্য আগেই আছে। অন্য নাম বা কোড দিন।');
+      alert(tr('এই নামে পণ্য আগেই আছে। অন্য নাম বা কোড দিন।', 'A product with this name already exists. Use another name or code.'));
       return;
     }
 
     if (isTile && parseNum(sftPack) <= 0) {
-      alert('টাইলসের জন্য SFT Per Pack দিন (মাপ ও Qty দিলে নিজে হিসাব হবে)।');
+      alert(tr('টাইলসের জন্য SFT Per Pack দিন (মাপ ও Qty দিলে নিজে হিসাব হবে)।', 'Enter SFT Per Pack for tiles (auto-calculates from dimensions & Qty).'));
       return;
     }
 
@@ -353,7 +371,12 @@ export const ProductView: React.FC<ProductViewProps> = ({
 
     onSaveProduct(prod);
     setSelectedProd(prod);
-    alert(`পণ্য সংরক্ষিত হয়েছে! PID: ${prod.id} (${prod.grade ? `Grade ${prod.grade}` : ''})`);
+    alert(
+      tr(
+        `পণ্য সংরক্ষিত হয়েছে! PID: ${prod.id} (${prod.grade ? `Grade ${prod.grade}` : ''})`,
+        `Product saved! PID: ${prod.id} (${prod.grade ? `Grade ${prod.grade}` : ''})`
+      )
+    );
   };
 
   const handleDelete = () => {
@@ -365,9 +388,12 @@ export const ProductView: React.FC<ProductViewProps> = ({
 
     if (onRequireAdminAuth) {
       onRequireAdminAuth(
-        `পণ্য '${selectedProd.name}' মুছে ফেলা`,
+        tr(`পণ্য '${selectedProd.name}' মুছে ফেলা`, `Delete Product '${selectedProd.name}'`),
         executeDelete,
-        `PID: #${selectedProd.id} | কোড: ${selectedProd.code} | ব্র্যান্ড: ${selectedProd.vendor || '—'} | গ্রেড: Grade ${selectedProd.grade || 'A'}`
+        tr(
+          `PID: #${selectedProd.id} | কোড: ${selectedProd.code} | ব্র্যান্ড: ${selectedProd.vendor || '—'} | গ্রেড: Grade ${selectedProd.grade || 'A'}`,
+          `PID: #${selectedProd.id} | Code: ${selectedProd.code} | Brand: ${selectedProd.vendor || '—'} | Grade ${selectedProd.grade || 'A'}`
+        )
       );
     } else {
       executeDelete();
@@ -415,26 +441,28 @@ export const ProductView: React.FC<ProductViewProps> = ({
         <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
           <Package className="w-4 h-4 text-emerald-700" />
           <h3 className="font-bold text-sm text-slate-800">
-            {selectedProd ? `পণ্য সম্পাদন (PID: ${selectedProd.id})` : 'নতুন পণ্য এন্ট্রি (Product Information)'}
+            {selectedProd
+              ? tr(`পণ্য সম্পাদন (PID: ${selectedProd.id})`, `Edit Product (PID: ${selectedProd.id})`)
+              : tr('নতুন পণ্য এন্ট্রি (Product Information)', 'New Product Entry')}
           </h3>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Row 1 */}
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">Product ID :</label>
+            <label className="block text-slate-700 font-semibold mb-1">{tr('প্রোডাক্ট আইডি :', 'Product ID :')}</label>
             <div className="bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-slate-700">
-              {selectedProd ? selectedProd.id : '(নতুন স্বয়ংক্রিয় আইডি)'}
+              {selectedProd ? selectedProd.id : tr('(নতুন স্বয়ংক্রিয় আইডি)', '(Auto-generated ID)')}
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">Product Code : *</label>
+            <label className="block text-slate-700 font-semibold mb-1">{tr('প্রোডাক্ট কোড : *', 'Product Code : *')}</label>
             <input
               type="text"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="e.g. PC-51_A_STC"
+              placeholder={tr('যেমন: PC-51_A_STC', 'e.g. PC-51_A_STC')}
               className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-slate-900 focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
@@ -443,16 +471,16 @@ export const ProductView: React.FC<ProductViewProps> = ({
             <div className="flex items-center justify-between mb-1">
               <label className="text-slate-700 font-semibold flex items-center gap-1">
                 <Tags className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Category :</span>
+                <span>{tr('ক্যাটাগরি :', 'Category :')}</span>
               </label>
               <button
                 type="button"
                 onClick={() => setIsCategoryModalOpen(true)}
                 className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 hover:underline flex items-center gap-1 cursor-pointer"
-                title="ক্যাটাগরি কমানো, বাড়ানো ও এডিট করুন"
+                title={tr('ক্যাটাগরি কমানো, বাড়ানো ও এডিট করুন', 'Add, edit or remove categories')}
               >
                 <Tag className="w-3 h-3" />
-                <span>ম্যানেজ ({categories.length})</span>
+                <span>{tr(`ম্যানেজ (${categories.length})`, `Manage (${categories.length})`)}</span>
               </button>
             </div>
             <div className="flex gap-1">
@@ -461,7 +489,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 list="category-suggestions"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                placeholder="ক্যাটাগরি বা টাইপ"
+                placeholder={tr('ক্যাটাগরি বা টাইপ', 'Category or type')}
                 className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 focus:border-emerald-600 focus:outline-hidden font-medium"
               />
               <datalist id="category-suggestions">
@@ -472,11 +500,11 @@ export const ProductView: React.FC<ProductViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCategoryModalOpen(true)}
-                title="ক্যাটাগরি যোগ / এডিট / মুছুন"
+                title={tr('ক্যাটাগরি যোগ / এডিট / মুছুন', 'Add / Edit / Delete categories')}
                 className="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 transition"
               >
                 <Plus className="w-3 h-3" />
-                <span>এডিট</span>
+                <span>{tr('এডিট', 'Edit')}</span>
               </button>
             </div>
 
@@ -502,7 +530,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   onClick={() => setIsCategoryModalOpen(true)}
                   className="px-1.5 py-0.5 rounded text-[10px] text-emerald-700 hover:bg-emerald-50 font-bold border border-emerald-200 cursor-pointer"
                 >
-                  +{categories.length - 4}টি
+                  +{categories.length - 4}{tr('টি', '')}
                 </button>
               )}
             </div>
@@ -513,16 +541,16 @@ export const ProductView: React.FC<ProductViewProps> = ({
             <div className="flex items-center justify-between mb-1">
               <label className="text-slate-700 font-semibold flex items-center gap-1">
                 <Building2 className="w-3.5 h-3.5 text-blue-700" />
-                <span>Vendor / Brand :</span>
+                <span>{tr('ভেন্ডর / ব্র্যান্ড :', 'Vendor / Brand :')}</span>
               </label>
               <button
                 type="button"
                 onClick={() => setIsVendorModalOpen(true)}
                 className="text-[11px] font-bold text-blue-700 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
-                title="ভেন্ডর কমানো, বাড়ানো ও এডিট করুন"
+                title={tr('ভেন্ডর কমানো, বাড়ানো ও এডিট করুন', 'Add, edit or remove vendors')}
               >
                 <Building2 className="w-3 h-3" />
-                <span>ম্যানেজ ({vendors.length})</span>
+                <span>{tr(`ম্যানেজ (${vendors.length})`, `Manage (${vendors.length})`)}</span>
               </button>
             </div>
             <div className="flex gap-1">
@@ -531,7 +559,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 list="vendor-suggestions"
                 value={vendor}
                 onChange={(e) => setVendor(e.target.value)}
-                placeholder="ভেন্ডর বা ব্র্যান্ড নাম"
+                placeholder={tr('ভেন্ডর বা ব্র্যান্ড নাম', 'Vendor or brand name')}
                 className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-hidden font-medium"
               />
               <datalist id="vendor-suggestions">
@@ -542,11 +570,11 @@ export const ProductView: React.FC<ProductViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsVendorModalOpen(true)}
-                title="ভেন্ডর যোগ / এডিট / মুছুন"
+                title={tr('ভেন্ডর যোগ / এডিট / মুছুন', 'Add / Edit / Delete vendors')}
                 className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-300 rounded font-bold text-[11px] flex items-center gap-1 cursor-pointer shrink-0 transition"
               >
                 <Plus className="w-3 h-3" />
-                <span>এডিট</span>
+                <span>{tr('এডিট', 'Edit')}</span>
               </button>
             </div>
 
@@ -573,7 +601,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   onClick={() => setIsVendorModalOpen(true)}
                   className="px-1.5 py-0.5 rounded text-[10px] text-blue-700 hover:bg-blue-50 font-bold border border-blue-200 cursor-pointer"
                 >
-                  +{vendors.length - 3}টি
+                  +{vendors.length - 3}{tr('টি', '')}
                 </button>
               )}
             </div>
@@ -584,9 +612,9 @@ export const ProductView: React.FC<ProductViewProps> = ({
             <label className="block text-slate-700 font-semibold mb-1 flex items-center justify-between">
               <span className="flex items-center gap-1">
                 <Award className="w-3.5 h-3.5 text-amber-600" />
-                <span>পণ্যের গ্রেড (Grade) : *</span>
+                <span>{tr('পণ্যের গ্রেড (Grade) : *', 'Product Grade : *')}</span>
               </span>
-              <span className="text-[10px] text-slate-500 font-normal">A, B বা C</span>
+              <span className="text-[10px] text-slate-500 font-normal">{tr('A, B বা C', 'A, B or C')}</span>
             </label>
             <div className="grid grid-cols-3 gap-1 py-0.5">
               <button
@@ -598,7 +626,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300'
                 }`}
               >
-                <span>Grade A</span>
+                <span>{tr('গ্রেড A', 'Grade A')}</span>
               </button>
               <button
                 type="button"
@@ -609,7 +637,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300'
                 }`}
               >
-                <span>Grade B</span>
+                <span>{tr('গ্রেড B', 'Grade B')}</span>
               </button>
               <button
                 type="button"
@@ -620,25 +648,27 @@ export const ProductView: React.FC<ProductViewProps> = ({
                     : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300'
                 }`}
               >
-                <span>Grade C</span>
+                <span>{tr('গ্রেড C', 'Grade C')}</span>
               </button>
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">Product Name : (Auto)</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('পণ্যের নাম : (স্বয়ংক্রিয়)', 'Product Name : (Auto)')}
+            </label>
             <input
               type="text"
               readOnly
               value={name}
-              placeholder="স্বয়ংক্রিয় নাম"
+              placeholder={tr('স্বয়ংক্রিয় নাম', 'Auto-generated name')}
               className="w-full bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-semibold text-slate-800"
             />
           </div>
 
           {/* Row 2: Type toggle and dimensions */}
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">পণ্যের ধরন (Type) :</label>
+            <label className="block text-slate-700 font-semibold mb-1">{tr('পণ্যের ধরন (Type) :', 'Product Type :')}</label>
             <div className="flex items-center gap-4 py-1">
               <label className="flex items-center gap-1.5 cursor-pointer font-medium text-slate-800">
                 <input
@@ -648,7 +678,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   onChange={() => setIsTile(true)}
                   className="text-emerald-600"
                 />
-                Tiles (টাইলস)
+                {tr('টাইলস (Tiles)', 'Tiles')}
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer font-medium text-slate-800">
                 <input
@@ -658,20 +688,22 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   onChange={() => setIsTile(false)}
                   className="text-emerald-600"
                 />
-                Other (ফিটিংস/স্যানিটারি)
+                {tr('অন্যান্য (ফিটিংস/স্যানিটারি)', 'Other (Sanitary/Fittings)')}
               </label>
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">Dimension (ইঞ্চি) W x H :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('সাইজ (ইঞ্চি) W x H :', 'Dimension (Inches) W x H :')}
+            </label>
             <div className="flex items-center gap-1">
               <input
                 type="text"
                 disabled={!isTile}
                 value={w}
                 onChange={(e) => setW(e.target.value)}
-                placeholder="W (ইঞ্চি)"
+                placeholder={tr('W (ইঞ্চি)', 'Width (in)')}
                 className="w-1/2 bg-white disabled:bg-slate-100 border border-slate-300 rounded px-2 py-1.5 text-center font-mono"
               />
               <span className="text-slate-500 font-bold">x</span>
@@ -680,37 +712,39 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 disabled={!isTile}
                 value={h}
                 onChange={(e) => setH(e.target.value)}
-                placeholder="H (ইঞ্চি)"
+                placeholder={tr('H (ইঞ্চি)', 'Height (in)')}
                 className="w-1/2 bg-white disabled:bg-slate-100 border border-slate-300 rounded px-2 py-1.5 text-center font-mono"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">Qty Per Pack (পিস) :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('প্যাক প্রতি পিস (Qty/Pack) :', 'Qty Per Pack (Pcs) :')}
+            </label>
             <input
               type="text"
               value={qtyPack}
               onChange={(e) => setQtyPack(e.target.value)}
-              placeholder="e.g. 25"
+              placeholder={tr('যেমন: 25', 'e.g. 25')}
               className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-900"
             />
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">SFT Per Pack :</label>
+            <label className="block text-slate-700 font-semibold mb-1">{tr('প্যাক প্রতি SFT (SFT/Pack) :', 'SFT Per Pack :')}</label>
             <input
               type="text"
               value={sftPack}
               onChange={(e) => setSftPack(e.target.value)}
-              placeholder="স্বয়ংক্রিয় হিসাব বা হাতে লিখুন"
+              placeholder={tr('স্বয়ংক্রিয় হিসাব বা হাতে লিখুন', 'Auto-calculated or enter manually')}
               className="w-full bg-amber-50 border border-amber-300 rounded px-2.5 py-1.5 font-mono font-bold text-amber-950"
             />
           </div>
 
           {/* Row 3: Pricing */}
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">SCM Per Pack :</label>
+            <label className="block text-slate-700 font-semibold mb-1">{tr('প্যাক প্রতি SCM :', 'SCM Per Pack :')}</label>
             <input
               type="text"
               value={scm}
@@ -721,7 +755,9 @@ export const ProductView: React.FC<ProductViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">ক্রয় মূল্য (Cost Rate / Sft) :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('ক্রয় মূল্য (Cost Rate / Sft) :', 'Cost Rate / Sft :')}
+            </label>
             <input
               type="text"
               value={rate}
@@ -733,7 +769,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
 
           <div>
             <label className="block text-slate-700 font-semibold mb-1">
-              বিক্রয় মূল্য ({isTile ? 'Sales Price / SFT' : 'প্রতি পিসের দাম'}) : *
+              {tr('বিক্রয় মূল্য', 'Sales Price')} ({isTile ? tr('প্রতি SFT', 'Per SFT') : tr('প্রতি পিসের দাম', 'Per Piece')}) : *
             </label>
             <input
               type="text"
@@ -745,8 +781,8 @@ export const ProductView: React.FC<ProductViewProps> = ({
           </div>
 
           <div className="flex items-end text-[11px] text-slate-500 italic pb-2">
-            {!isTile && '* Other পণ্যের জন্য Sales Price = প্রতি পিসের দাম'}
-            {isTile && '* টাইলসের জন্য মাপ ও পিস দিলে SFT নিজে হিসাব হয়'}
+            {!isTile && tr('* অন্যান্য পণ্যের জন্য বিক্রয় মূল্য = প্রতি পিসের দাম', '* For Other items, Sales Price = price per piece')}
+            {isTile && tr('* টাইলসের জন্য মাপ ও পিস দিলে SFT নিজে হিসাব হয়', '* For Tiles, SFT auto-calculates from dimensions & pieces')}
           </div>
         </div>
 
@@ -757,14 +793,14 @@ export const ProductView: React.FC<ProductViewProps> = ({
             className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded font-semibold transition cursor-pointer flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
-            নতুন (New)
+            {tr('নতুন (New)', 'New')}
           </button>
           <button
             onClick={handleSave}
             className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold transition cursor-pointer flex items-center gap-1 shadow-xs"
           >
             <Save className="w-3.5 h-3.5" />
-            সংরক্ষণ (Save)
+            {tr('সংরক্ষণ (Save)', 'Save')}
           </button>
           <button
             onClick={handleDelete}
@@ -772,7 +808,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
             className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white rounded font-semibold transition cursor-pointer flex items-center gap-1"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            মুছুন (Delete)
+            {tr('মুছুন (Delete)', 'Delete')}
           </button>
         </div>
       </div>
@@ -789,7 +825,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="কোড, নাম বা ভেন্ডর..."
+                placeholder={tr('কোড, নাম বা ভেন্ডর...', 'Code, name or vendor...')}
                 className="w-full bg-white border border-slate-300 rounded pl-8 pr-2 py-1.5 text-xs text-slate-800 focus:border-emerald-600 focus:outline-hidden"
               />
             </div>
@@ -802,7 +838,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 onChange={(e) => setFilterVendor(e.target.value)}
                 className="bg-white border border-slate-300 rounded px-2 py-1.5 text-xs text-slate-800 font-medium focus:border-blue-600 focus:outline-hidden"
               >
-                <option value="all">সকল ভেন্ডর / ব্র্যান্ড ({vendors.length})</option>
+                <option value="all">{tr(`সকল ভেন্ডর / ব্র্যান্ড (${vendors.length})`, `All Vendors / Brands (${vendors.length})`)}</option>
                 {vendors.map((v) => (
                   <option key={v} value={v}>
                     {v}
@@ -813,7 +849,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
 
             {/* Grade Filter */}
             <div className="flex items-center gap-1 bg-white border border-slate-300 rounded p-0.5">
-              <span className="text-[10px] text-slate-400 px-1 font-bold">গ্রেড:</span>
+              <span className="text-[10px] text-slate-400 px-1 font-bold">{tr('গ্রেড:', 'Grade:')}</span>
               <button
                 type="button"
                 onClick={() => setFilterGrade('all')}
@@ -823,7 +859,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                All
+                {tr('সকল', 'All')}
               </button>
               <button
                 type="button"
@@ -834,7 +870,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                     : 'text-emerald-700 hover:bg-emerald-50'
                 }`}
               >
-                Grade A ({gradeACount})
+                {tr(`গ্রেড A (${gradeACount})`, `Grade A (${gradeACount})`)}
               </button>
               <button
                 type="button"
@@ -845,7 +881,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                     : 'text-amber-700 hover:bg-amber-50'
                 }`}
               >
-                Grade B ({gradeBCount})
+                {tr(`গ্রেড B (${gradeBCount})`, `Grade B (${gradeBCount})`)}
               </button>
               <button
                 type="button"
@@ -856,14 +892,14 @@ export const ProductView: React.FC<ProductViewProps> = ({
                     : 'text-rose-700 hover:bg-rose-50'
                 }`}
               >
-                Grade C ({gradeCCount})
+                {tr(`গ্রেড C (${gradeCCount})`, `Grade C (${gradeCCount})`)}
               </button>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-600 font-bold bg-white px-2.5 py-1 rounded border border-slate-200 shadow-2xs">
-              মোট: <span className="text-emerald-700 font-bold">{filteredProducts.length}</span> টি পণ্য
+              {tr('মোট:', 'Total:')} <span className="text-emerald-700 font-bold">{filteredProducts.length}</span> {tr('টি পণ্য', 'product(s)')}
             </span>
           </div>
         </div>
@@ -872,17 +908,17 @@ export const ProductView: React.FC<ProductViewProps> = ({
           <table className="w-full text-xs text-left border-collapse">
             <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
               <tr>
-                <th className="p-2 text-center w-16">PID</th>
-                <th className="p-2">Product Name</th>
-                <th className="p-2">Category</th>
-                <th className="p-2">Vendor / Brand</th>
-                <th className="p-2 text-center w-20">Grade</th>
-                <th className="p-2 text-center w-20">Dimension</th>
-                <th className="p-2 text-right w-16">Sft/Pack</th>
-                <th className="p-2 text-right w-16">Qty/Pack</th>
-                <th className="p-2 text-right w-20">Sales Price</th>
-                <th className="p-2 text-right w-24">বর্তমান স্টক</th>
-                <th className="p-2 text-center w-12">মুছুন</th>
+                <th className="p-2 text-center w-16">{tr('আইডি', 'PID')}</th>
+                <th className="p-2">{tr('পণ্যের নাম', 'Product Name')}</th>
+                <th className="p-2">{tr('ক্যাটাগরি', 'Category')}</th>
+                <th className="p-2">{tr('ভেন্ডর / ব্র্যান্ড', 'Vendor / Brand')}</th>
+                <th className="p-2 text-center w-20">{tr('গ্রেড', 'Grade')}</th>
+                <th className="p-2 text-center w-20">{tr('সাইজ', 'Dimension')}</th>
+                <th className="p-2 text-right w-16">{tr('Sft/প্যাক', 'Sft/Pack')}</th>
+                <th className="p-2 text-right w-16">{tr('পিস/প্যাক', 'Qty/Pack')}</th>
+                <th className="p-2 text-right w-20">{tr('বিক্রয় দর', 'Sales Price')}</th>
+                <th className="p-2 text-right w-24">{tr('বর্তমান স্টক', 'Stock')}</th>
+                <th className="p-2 text-center w-12">{tr('মুছুন', 'Del')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -914,7 +950,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                           {p.vendor}
                         </span>
                       ) : (
-                        <span className="text-slate-400">অনির্দিষ্ট</span>
+                        <span className="text-slate-400">{tr('অনির্দিষ্ট', 'Unspecified')}</span>
                       )}
                     </td>
                     <td className="p-2 text-center">
@@ -927,7 +963,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                             : 'bg-rose-100 text-rose-800 border border-rose-300'
                         }`}
                       >
-                        Grade {pGrade}
+                        {tr(`গ্রেড ${pGrade}`, `Grade ${pGrade}`)}
                       </span>
                     </td>
                     <td className="p-2 text-center font-mono text-[11px] text-slate-600">
@@ -961,15 +997,19 @@ export const ProductView: React.FC<ProductViewProps> = ({
                             executeDelete();
                           } else if (onRequireAdminAuth) {
                             onRequireAdminAuth(
-                              `পণ্য '${p.name}' মুছে ফেলা`,
+                              tr(`পণ্য '${p.name}' মুছে ফেলা`, `Delete Product '${p.name}'`),
                               executeDelete,
-                              `আইডি: #${p.id} | কোড: ${p.code}`
+                              tr(`আইডি: #${p.id} | কোড: ${p.code}`, `ID: #${p.id} | Code: ${p.code}`)
                             );
                           } else {
                             executeDelete();
                           }
                         }}
-                        title={currentUser?.role === 'admin' ? 'সরাসরি পণ্য মুছুন (Admin Delete)' : 'এডমিন পারমিশন নিয়ে মুছুন'}
+                        title={
+                          currentUser?.role === 'admin'
+                            ? tr('সরাসরি পণ্য মুছুন (Admin Delete)', 'Delete product directly (Admin)')
+                            : tr('এডমিন পারমিশন নিয়ে মুছুন', 'Admin permission required to delete')
+                        }
                         className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -981,7 +1021,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
               {filteredProducts.length === 0 && (
                 <tr>
                   <td colSpan={11} className="p-8 text-center text-slate-400">
-                    কোনো পণ্য খুঁজে পাওয়া যায়নি
+                    {tr('কোনো পণ্য খুঁজে পাওয়া যায়নি', 'No products found')}
                   </td>
                 </tr>
               )}
@@ -1002,10 +1042,13 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-slate-100">
-                    ক্যাটাগরি ব্যবস্থাপনা (Category Master Management)
+                    {tr('ক্যাটাগরি ব্যবস্থাপনা (Category Master Management)', 'Category Master Management')}
                   </h3>
                   <p className="text-[10px] text-slate-400">
-                    পণ্য এন্ট্রির জন্য নতুন ক্যাটাগরি বাড়ানো, নাম এডিট বা অপ্রয়োজনীয় ক্যাটাগরি কমানো/মুছে ফেলা
+                    {tr(
+                      'পণ্য এন্ট্রির জন্য নতুন ক্যাটাগরি বাড়ানো, নাম এডিট বা অপ্রয়োজনীয় ক্যাটাগরি কমানো/মুছে ফেলা',
+                      'Add new categories, rename existing ones, or remove unused categories'
+                    )}
                   </p>
                 </div>
               </div>
@@ -1028,7 +1071,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
             {/* Section 1: Add New Category (বাড়ানো) */}
             <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-2">
               <label className="block text-slate-800 font-bold">
-                + নতুন ক্যাটাগরি যোগ করুন (বাড়ানো):
+                {tr('+ নতুন ক্যাটাগরি যোগ করুন (বাড়ানো):', '+ Add New Category:')}
               </label>
               <form
                 onSubmit={(e) => {
@@ -1041,7 +1084,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   type="text"
                   value={newCategoryInput}
                   onChange={(e) => setNewCategoryInput(e.target.value)}
-                  placeholder="নতুন ক্যাটাগরির নাম লিখুন (যেমন: Floor 32x32, Kitchen Dark, ইত্যাদি)"
+                  placeholder={tr(
+                    'নতুন ক্যাটাগরির নাম লিখুন (যেমন: Floor 32x32, Kitchen Dark, ইত্যাদি)',
+                    'Enter category name (e.g. Floor 32x32, Kitchen Dark...)'
+                  )}
                   className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-medium focus:border-emerald-600 focus:outline-hidden"
                 />
                 <button
@@ -1049,7 +1095,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>যোগ করুন</span>
+                  <span>{tr('যোগ করুন', 'Add')}</span>
                 </button>
               </form>
             </div>
@@ -1058,14 +1104,14 @@ export const ProductView: React.FC<ProductViewProps> = ({
             <div className="p-4 flex-1 overflow-y-auto space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-700">
-                  বিদ্যমান ক্যাটাগরি তালিকা ({categories.length} টি):
+                  {tr(`বিদ্যমান ক্যাটাগরি তালিকা (${categories.length} টি):`, `Existing Categories (${categories.length}):`)}
                 </span>
                 <div className="relative w-48">
                   <input
                     type="text"
                     value={categorySearchQuery}
                     onChange={(e) => setCategorySearchQuery(e.target.value)}
-                    placeholder="ক্যাটাগরি খুঁজুন..."
+                    placeholder={tr('ক্যাটাগরি খুঁজুন...', 'Search categories...')}
                     className="w-full pl-7 pr-2 py-1 bg-slate-50 border border-slate-300 rounded text-slate-900"
                   />
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
@@ -1100,14 +1146,14 @@ export const ProductView: React.FC<ProductViewProps> = ({
                             className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold transition flex items-center gap-1 cursor-pointer"
                           >
                             <Save className="w-3 h-3" />
-                            সেভ
+                            {tr('সেভ', 'Save')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingCatOriginal(null)}
                             className="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded transition cursor-pointer"
                           >
-                            বাতিল
+                            {tr('বাতিল', 'Cancel')}
                           </button>
                         </div>
                       ) : (
@@ -1121,10 +1167,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                               <div className="text-[10px] text-slate-500">
                                 {usageCount > 0 ? (
                                   <span className="text-emerald-700 font-medium">
-                                    {usageCount} টি পণ্যে ব্যবহৃত হচ্ছে
+                                    {tr(`${usageCount} টি পণ্যে ব্যবহৃত হচ্ছে`, `Used in ${usageCount} product(s)`)}
                                   </span>
                                 ) : (
-                                  <span className="text-slate-400">কোনো পণ্যে ব্যবহৃত হয়নি</span>
+                                  <span className="text-slate-400">{tr('কোনো পণ্যে ব্যবহৃত হয়নি', 'Not used in any product')}</span>
                                 )}
                               </div>
                             </div>
@@ -1139,10 +1185,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                                 setIsCategoryModalOpen(false);
                               }}
                               className="px-2 py-1 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 rounded border border-slate-300 font-semibold transition flex items-center gap-1 cursor-pointer text-[11px]"
-                              title="ফর্মে এই ক্যাটাগরি নির্বাচন করুন"
+                              title={tr('ফর্মে এই ক্যাটাগরি নির্বাচন করুন', 'Select this category into the form')}
                             >
                               <Check className="w-3 h-3 text-emerald-600" />
-                              নির্বাচন
+                              {tr('নির্বাচন', 'Select')}
                             </button>
 
                             {/* Edit Button */}
@@ -1153,7 +1199,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                                 setEditingCatNewName(catName);
                               }}
                               className="p-1.5 text-blue-600 hover:bg-blue-50 rounded border border-blue-200 transition cursor-pointer"
-                              title="ক্যাটাগরির নাম পরিবর্তন / এডিট করুন"
+                              title={tr('ক্যাটাগরির নাম পরিবর্তন / এডিট করুন', 'Rename / edit category')}
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
@@ -1163,7 +1209,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                               type="button"
                               onClick={() => handleDeleteCategory(catName, usageCount)}
                               className="p-1.5 text-rose-600 hover:bg-rose-50 rounded border border-rose-200 transition cursor-pointer"
-                              title="ক্যাটাগরি মুছে ফেলুন (কমানো)"
+                              title={tr('ক্যাটাগরি মুছে ফেলুন (কমানো)', 'Delete category')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1176,7 +1222,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
 
                 {filteredCategories.length === 0 && (
                   <div className="p-6 text-center text-slate-400">
-                    কোনো ক্যাটাগরি পাওয়া যায়নি
+                    {tr('কোনো ক্যাটাগরি পাওয়া যায়নি', 'No categories found')}
                   </div>
                 )}
               </div>
@@ -1185,13 +1231,16 @@ export const ProductView: React.FC<ProductViewProps> = ({
             {/* Modal Footer */}
             <div className="bg-slate-100 px-4 py-2.5 border-t border-slate-200 flex items-center justify-between">
               <span className="text-[11px] text-slate-500">
-                * ক্যাটাগরির নাম পরিবর্তন করলে বিদ্যমান সকল পণ্যে স্বয়ংক্রিয়ভাবে আপডেট হবে।
+                {tr(
+                  '* ক্যাটাগরির নাম পরিবর্তন করলে বিদ্যমান সকল পণ্যে স্বয়ংক্রিয়ভাবে আপডেট হবে।',
+                  '* Renaming a category automatically updates all matching products.'
+                )}
               </span>
               <button
                 onClick={() => setIsCategoryModalOpen(false)}
                 className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded cursor-pointer transition"
               >
-                সম্পন্ন
+                {tr('সম্পন্ন', 'Done')}
               </button>
             </div>
           </div>
@@ -1210,10 +1259,13 @@ export const ProductView: React.FC<ProductViewProps> = ({
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-slate-100">
-                    ভেন্ডর ও ব্র্যান্ড ব্যবস্থাপনা (Vendor / Brand Master)
+                    {tr('ভেন্ডর ও ব্র্যান্ড ব্যবস্থাপনা (Vendor / Brand Master)', 'Vendor & Brand Master')}
                   </h3>
                   <p className="text-[10px] text-slate-400">
-                    পণ্য এন্ট্রির জন্য ভেন্ডর/সরবরাহকারী বাড়ানো, নাম সংশোধন বা অপ্রয়োজনীয় ভেন্ডর মুছে ফেলা
+                    {tr(
+                      'পণ্য এন্ট্রির জন্য ভেন্ডর/সরবরাহকারী বাড়ানো, নাম সংশোধন বা অপ্রয়োজনীয় ভেন্ডর মুছে ফেলা',
+                      'Add vendors/suppliers, edit names, or delete unused vendors'
+                    )}
                   </p>
                 </div>
               </div>
@@ -1236,7 +1288,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
             {/* Section 1: Add New Vendor (বাড়ানো) */}
             <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-2">
               <label className="block text-slate-800 font-bold">
-                + নতুন ভেন্ডর / ব্র্যান্ড যোগ করুন (বাড়ানো):
+                {tr('+ নতুন ভেন্ডর / ব্র্যান্ড যোগ করুন (বাড়ানো):', '+ Add New Vendor / Brand:')}
               </label>
               <form
                 onSubmit={(e) => {
@@ -1249,7 +1301,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   type="text"
                   value={newVendorInput}
                   onChange={(e) => setNewVendorInput(e.target.value)}
-                  placeholder="নতুন ভেন্ডর/ব্র্যান্ডের নাম লিখুন (যেমন: মীর সিরামিকস, আকিজ ইত্যাদি)"
+                  placeholder={tr(
+                    'নতুন ভেন্ডর/ব্র্যান্ডের নাম লিখুন (যেমন: মীর সিরামিকস, আকিজ ইত্যাদি)',
+                    'Enter vendor/brand name (e.g. Mir Ceramics, Akij...)'
+                  )}
                   className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-medium focus:border-blue-600 focus:outline-hidden"
                 />
                 <button
@@ -1257,7 +1312,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                   className="px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white font-bold rounded-lg shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>যোগ করুন</span>
+                  <span>{tr('যোগ করুন', 'Add')}</span>
                 </button>
               </form>
             </div>
@@ -1266,14 +1321,14 @@ export const ProductView: React.FC<ProductViewProps> = ({
             <div className="p-4 flex-1 overflow-y-auto space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-700">
-                  বিদ্যমান ভেন্ডর তালিকা ({vendors.length} টি):
+                  {tr(`বিদ্যমান ভেন্ডর তালিকা (${vendors.length} টি):`, `Existing Vendors (${vendors.length}):`)}
                 </span>
                 <div className="relative w-48">
                   <input
                     type="text"
                     value={vendorSearchQuery}
                     onChange={(e) => setVendorSearchQuery(e.target.value)}
-                    placeholder="ভেন্ডর খুঁজুন..."
+                    placeholder={tr('ভেন্ডর খুঁজুন...', 'Search vendors...')}
                     className="w-full pl-7 pr-2 py-1 bg-slate-50 border border-slate-300 rounded text-slate-900"
                   />
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
@@ -1308,14 +1363,14 @@ export const ProductView: React.FC<ProductViewProps> = ({
                             className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded font-bold transition flex items-center gap-1 cursor-pointer"
                           >
                             <Save className="w-3 h-3" />
-                            সেভ
+                            {tr('সেভ', 'Save')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingVendorOriginal(null)}
                             className="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded transition cursor-pointer"
                           >
-                            বাতিল
+                            {tr('বাতিল', 'Cancel')}
                           </button>
                         </div>
                       ) : (
@@ -1329,10 +1384,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                               <div className="text-[10px] text-slate-500">
                                 {usageCount > 0 ? (
                                   <span className="text-blue-700 font-medium">
-                                    {usageCount} টি পণ্যে সেট করা রয়েছে
+                                    {tr(`${usageCount} টি পণ্যে সেট করা রয়েছে`, `Assigned to ${usageCount} product(s)`)}
                                   </span>
                                 ) : (
-                                  <span className="text-slate-400">কোনো পণ্যে সেট হয়নি</span>
+                                  <span className="text-slate-400">{tr('কোনো পণ্যে সেট হয়নি', 'Not assigned to any product')}</span>
                                 )}
                               </div>
                             </div>
@@ -1347,10 +1402,10 @@ export const ProductView: React.FC<ProductViewProps> = ({
                                 setIsVendorModalOpen(false);
                               }}
                               className="px-2 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 rounded border border-slate-300 font-semibold transition flex items-center gap-1 cursor-pointer text-[11px]"
-                              title="ফর্মে এই ভেন্ডর নির্বাচন করুন"
+                              title={tr('ফর্মে এই ভেন্ডর নির্বাচন করুন', 'Select this vendor into the form')}
                             >
                               <Check className="w-3 h-3 text-blue-600" />
-                              নির্বাচন
+                              {tr('নির্বাচন', 'Select')}
                             </button>
 
                             {/* Edit Button */}
@@ -1361,7 +1416,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                                 setEditingVendorNewName(vName);
                               }}
                               className="p-1.5 text-blue-600 hover:bg-blue-50 rounded border border-blue-200 transition cursor-pointer"
-                              title="ভেন্ডরের নাম পরিবর্তন / এডিট করুন"
+                              title={tr('ভেন্ডরের নাম পরিবর্তন / এডিট করুন', 'Rename / edit vendor')}
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
@@ -1371,7 +1426,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
                               type="button"
                               onClick={() => handleDeleteVendor(vName, usageCount)}
                               className="p-1.5 text-rose-600 hover:bg-rose-50 rounded border border-rose-200 transition cursor-pointer"
-                              title="ভেন্ডর মুছে ফেলুন (কমানো)"
+                              title={tr('ভেন্ডর মুছে ফেলুন (কমানো)', 'Delete vendor')}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1384,7 +1439,7 @@ export const ProductView: React.FC<ProductViewProps> = ({
 
                 {filteredVendors.length === 0 && (
                   <div className="p-6 text-center text-slate-400">
-                    কোনো ভেন্ডর পাওয়া যায়নি
+                    {tr('কোনো ভেন্ডর পাওয়া যায়নি', 'No vendors found')}
                   </div>
                 )}
               </div>
@@ -1393,13 +1448,16 @@ export const ProductView: React.FC<ProductViewProps> = ({
             {/* Modal Footer */}
             <div className="bg-slate-100 px-4 py-2.5 border-t border-slate-200 flex items-center justify-between">
               <span className="text-[11px] text-slate-500">
-                * ভেন্ডরের নাম পরিবর্তন করলে বিদ্যমান সকল পণ্যে স্বয়ংক্রিয়ভাবে আপডেট হবে।
+                {tr(
+                  '* ভেন্ডরের নাম পরিবর্তন করলে বিদ্যমান সকল পণ্যে স্বয়ংক্রিয়ভাবে আপডেট হবে।',
+                  '* Renaming a vendor automatically updates all matching products.'
+                )}
               </span>
               <button
                 onClick={() => setIsVendorModalOpen(false)}
                 className="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded cursor-pointer transition"
               >
-                সম্পন্ন
+                {tr('সম্পন্ন', 'Done')}
               </button>
             </div>
           </div>

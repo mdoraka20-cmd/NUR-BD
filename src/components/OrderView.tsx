@@ -27,6 +27,7 @@ import {
   Package,
 } from 'lucide-react';
 import { ProductSearchSelect } from './ProductSearchSelect';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface OrderViewProps {
   products: Product[];
@@ -67,6 +68,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
   onRequireAdminAuth,
   onOpenSmsComposer,
 }) => {
+  const { tr } = useLanguage();
   const canSendSms = currentUser?.role !== 'staff' || permissions?.canSendSms !== false;
   // Order Header state
   const [editingNo, setEditingNo] = useState<number>(0);
@@ -342,7 +344,10 @@ export const OrderView: React.FC<OrderViewProps> = ({
 
     if (isProductAlreadyAdded(prod)) {
       const label = prod.code ? `[${prod.code}] ${prod.name}` : prod.name;
-      const msg = `"${label}" ইতিমধ্যে এই চালানে যোগ করা আছে — একটি কোড বা পণ্য ডাবল এন্ট্রি করা যাবে না!`;
+      const msg = tr(
+        `"${label}" ইতিমধ্যে এই চালানে যোগ করা আছে — একটি কোড বা পণ্য ডাবল এন্ট্রি করা যাবে না!`,
+        `"${label}" is already added in this invoice — duplicate entries are not allowed!`
+      );
       setItemWarningMsg(msg);
       setStatusMsg(msg);
       clearItemEntry();
@@ -437,14 +442,17 @@ export const OrderView: React.FC<OrderViewProps> = ({
     setItemWarningMsg('');
     const prod = products.find((p) => p.id === Number(selectedProductId));
     if (!prod) {
-      const msg = 'তালিকা থেকে সঠিক পণ্য বাছুন।';
+      const msg = tr('তালিকা থেকে সঠিক পণ্য বাছুন।', 'Please select a valid product.');
       setItemWarningMsg(msg);
       setStatusMsg(msg);
       return;
     }
     if (isProductAlreadyAdded(prod)) {
       const label = prod.code ? `[${prod.code}] ${prod.name}` : prod.name;
-      const msg = `"${label}" ইতিমধ্যে এই চালানে যোগ করা আছে — একটি কোড বা পণ্য ডাবল এন্ট্রি করা যাবে না!`;
+      const msg = tr(
+        `"${label}" ইতিমধ্যে এই চালানে যোগ করা আছে — একটি কোড বা পণ্য ডাবল এন্ট্রি করা যাবে না!`,
+        `"${label}" is already added in this invoice — duplicate entries are not allowed!`
+      );
       setItemWarningMsg(msg);
       setStatusMsg(msg);
       clearItemEntry();
@@ -453,7 +461,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
     const b = parseNum(itemBox);
     const pc = parseNum(itemPiece);
     if (b <= 0 && pc <= 0) {
-      const msg = 'Box বা Piece দিন।';
+      const msg = tr('Box বা Piece দিন।', 'Enter Box or Piece quantity.');
       setItemWarningMsg(msg);
       setStatusMsg(msg);
       return;
@@ -519,22 +527,32 @@ export const OrderView: React.FC<OrderViewProps> = ({
   const handleSave = (printKind: 'none' | 'invoice' | 'challan', sendToDeliveryQueue: boolean = false) => {
     if (editingNo > 0) {
       if (currentUser?.role === 'staff' && permissions && !permissions.canEditInvoice) {
-        setStatusMsg('এডমিন কর্তৃক আপনার চালান সম্পাদনার পারমিশন বন্ধ রাখা হয়েছে।');
+        setStatusMsg(
+          tr(
+            'এডমিন কর্তৃক আপনার চালান সম্পাদনার পারমিশন বন্ধ রাখা হয়েছে।',
+            'Invoice editing permission is disabled by admin.'
+          )
+        );
         return;
       }
     } else {
       if (currentUser?.role === 'staff' && permissions && !permissions.canCreateInvoice) {
-        setStatusMsg('এডমিন কর্তৃক নতুন চালান তৈরির পারমিশন বন্ধ রাখা হয়েছে।');
+        setStatusMsg(
+          tr(
+            'এডমিন কর্তৃক নতুন চালান তৈরির পারমিশন বন্ধ রাখা হয়েছে।',
+            'Invoice creation permission is disabled by admin.'
+          )
+        );
         return;
       }
     }
 
     if (lines.length === 0) {
-      setStatusMsg('কমপক্ষে একটি পণ্য যোগ করুন।');
+      setStatusMsg(tr('কমপক্ষে একটি পণ্য যোগ করুন।', 'Please add at least one product.'));
       return;
     }
     if (!custName.trim()) {
-      setStatusMsg('গ্রাহকের নাম দিন।');
+      setStatusMsg(tr('গ্রাহকের নাম দিন।', 'Please enter customer name.'));
       return;
     }
 
@@ -598,6 +616,10 @@ export const OrderView: React.FC<OrderViewProps> = ({
       bank: bankVal,
       bkash: bkashVal,
       items: lines,
+      preparedBy:
+        editingNo > 0
+          ? liveExistingInv?.preparedBy || currentUser?.name || StorageService.getCurrentUser().name
+          : currentUser?.name || StorageService.getCurrentUser().name,
       deliveryStatus: sendToDeliveryQueue
         ? 'pending'
         : editingNo > 0
@@ -607,7 +629,12 @@ export const OrderView: React.FC<OrderViewProps> = ({
 
     onSaveInvoice(inv, printKind);
     setLastSavedInvoice(inv);
-    setStatusMsg(`Invoice #${inv.no} সংরক্ষিত হয়েছে! ${sendToDeliveryQueue ? 'চালান ডেলিভারি কিউতে পাঠানো হয়েছে।' : ''}`);
+    setStatusMsg(
+      tr(
+        `Invoice #${inv.no} সংরক্ষিত হয়েছে! ${sendToDeliveryQueue ? 'চালান ডেলিভারি কিউতে পাঠানো হয়েছে।' : ''}`,
+        `Invoice #${inv.no} saved! ${sendToDeliveryQueue ? 'Sent to delivery queue.' : ''}`
+      )
+    );
     setTimeout(() => setStatusMsg(''), 4000);
     resetForm();
 
@@ -628,7 +655,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
 
     onOpenSmsComposer({
       triggerType: 'invoice',
-      title: `ইনভয়েস #${inv.no} — SMS পাঠান`,
+      title: tr(`ইনভয়েস #${inv.no} — SMS পাঠান`, `Invoice #${inv.no} — Send SMS`),
       recipients: [
         {
           custId: inv.custId,
@@ -680,7 +707,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
     if (!invoiceToChangeDeal) return;
     const trimmedDeal = newDealInput.trim();
     if (!trimmedDeal) {
-      setStatusMsg('ডিলের নাম লিখুন বা তালিকা থেকে বাছুন।');
+      setStatusMsg(tr('ডিলের নাম লিখুন বা তালিকা থেকে বাছুন।', 'Enter a deal name or select from list.'));
       return;
     }
 
@@ -705,7 +732,12 @@ export const OrderView: React.FC<OrderViewProps> = ({
       });
     }
 
-    setStatusMsg(`Invoice #${invoiceToChangeDeal.no} এর ডিল সফলভাবে পরিবর্তন করে "${trimmedDeal}" করা হয়েছে!`);
+    setStatusMsg(
+      tr(
+        `Invoice #${invoiceToChangeDeal.no} এর ডিল সফলভাবে পরিবর্তন করে "${trimmedDeal}" করা হয়েছে!`,
+        `Invoice #${invoiceToChangeDeal.no} deal updated to "${trimmedDeal}"!`
+      )
+    );
     setTimeout(() => setStatusMsg(''), 4000);
     setChangeDealModalOpen(false);
     setInvoiceToChangeDeal(null);
@@ -722,7 +754,12 @@ export const OrderView: React.FC<OrderViewProps> = ({
         onUpdateInvoiceDeal(inv.no, inv.deal); // Triggers parent reload
       }
     }
-    setStatusMsg(`Invoice #${inv.no} চালান ডেলিভারি পেন্ডিং কিউতে রাখা হয়েছে।`);
+    setStatusMsg(
+      tr(
+        `Invoice #${inv.no} চালান ডেলিভারি পেন্ডিং কিউতে রাখা হয়েছে।`,
+        `Invoice #${inv.no} sent to pending delivery queue.`
+      )
+    );
     setTimeout(() => setStatusMsg(''), 4000);
     if (onNavigateToStock) onNavigateToStock();
   };
@@ -777,7 +814,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-emerald-400" />
             <h2 className="font-bold text-sm tracking-wide">
-              {editingNo > 0 ? `চালান সংশোধন (Editing Invoice #${editingNo})` : 'নতুন বিক্রয় চালান (New Invoice / Order)'}
+              {editingNo > 0
+                ? tr(`চালান সংশোধন (#${editingNo})`, `Editing Invoice #${editingNo}`)
+                : tr('নতুন বিক্রয় চালান (New Invoice)', 'New Sales Invoice / Order')}
             </h2>
           </div>
           {statusMsg && (
@@ -794,7 +833,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
             {/* Column 1: Invoice metadata & Customer */}
             <div className="space-y-2">
               <div className="flex items-center">
-                <label className="w-24 text-slate-700 font-semibold text-right pr-2">Invoice/SL :</label>
+                <label className="w-24 text-slate-700 font-semibold text-right pr-2">
+                  {tr('বিল নং:', 'Invoice/SL :')}
+                </label>
                 <input
                   type="text"
                   readOnly
@@ -804,18 +845,22 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-center">
-                <label className="w-24 text-slate-700 font-semibold text-right pr-2">User Code :</label>
+                <label className="w-24 text-slate-700 font-semibold text-right pr-2">
+                  {tr('গ্রাহক কোড:', 'User Code :')}
+                </label>
                 <input
                   type="text"
                   readOnly
                   value={custId}
-                  placeholder="অটো গ্রাহক আইডি"
+                  placeholder={tr('অটো গ্রাহক আইডি', 'Auto Customer ID')}
                   className="flex-1 bg-slate-200 border border-slate-300 rounded px-2 py-1 font-mono text-slate-800"
                 />
               </div>
 
               <div className="flex items-center">
-                <label className="w-24 text-slate-700 font-semibold text-right pr-2">Sales Date :</label>
+                <label className="w-24 text-slate-700 font-semibold text-right pr-2">
+                  {tr('তারিখ:', 'Sales Date :')}
+                </label>
                 <input
                   type="date"
                   value={salesDate}
@@ -825,7 +870,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-center gap-1" ref={custNameBoxRef}>
-                <label className="w-24 text-slate-700 font-semibold text-right pr-2 shrink-0">Customer :</label>
+                <label className="w-24 text-slate-700 font-semibold text-right pr-2 shrink-0">
+                  {tr('গ্রাহকের নাম:', 'Customer :')}
+                </label>
                 <div className="flex-1 relative">
                   <input
                     type="text"
@@ -845,14 +892,16 @@ export const OrderView: React.FC<OrderViewProps> = ({
                         setPreviousDue(0);
                       }
                     }}
-                    placeholder="গ্রাহকের নাম বা নির্বাচন"
+                    placeholder={tr('গ্রাহকের নাম বা নির্বাচন', 'Customer name or pick')}
                     autoComplete="off"
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1 font-medium text-slate-900 focus:border-emerald-600 focus:outline-hidden"
                   />
                   {showCustNameSug && custNameMatches.length > 0 && (
                     <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-amber-400 rounded-md shadow-xl z-40 max-h-52 overflow-y-auto divide-y divide-slate-100">
                       <div className="px-2 py-1 bg-amber-50 text-[10px] font-bold text-amber-800 flex items-center justify-between sticky top-0 border-b border-amber-200">
-                        <span>পুরাতন গ্রাহক সাজেশন ({custNameMatches.length})</span>
+                        <span>
+                          {tr(`পুরাতন গ্রাহক সাজেশন (${custNameMatches.length})`, `Existing Customers (${custNameMatches.length})`)}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setShowCustNameSug(false)}
@@ -874,7 +923,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                           <div className="min-w-0">
                             <div className="font-bold text-slate-900 truncate">{c.name}</div>
                             <div className="text-[10px] text-slate-500 font-mono truncate">
-                              {c.phone || 'নম্বর নেই'}{c.address ? ` • ${c.address}` : ''}
+                              {c.phone || tr('নম্বর নেই', 'No phone')}{c.address ? ` • ${c.address}` : ''}
                             </div>
                           </div>
                           <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded shrink-0">
@@ -888,7 +937,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCustomerPicker}
-                  title="তালিকা থেকে বাছুন"
+                  title={tr('তালিকা থেকে বাছুন', 'Pick from customer list')}
                   className="px-2 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer transition shrink-0"
                 >
                   ...
@@ -896,18 +945,22 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-center">
-                <label className="w-24 text-slate-700 font-semibold text-right pr-2 shrink-0">Short Add :</label>
+                <label className="w-24 text-slate-700 font-semibold text-right pr-2 shrink-0">
+                  {tr('ঠিকানা:', 'Short Add :')}
+                </label>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="গ্রাহকের ঠিকানা"
+                  placeholder={tr('গ্রাহকের ঠিকানা', 'Customer address')}
                   className="flex-1 bg-white border border-slate-300 rounded px-2 py-1 text-slate-900"
                 />
               </div>
 
               <div className="flex items-center" ref={custPhoneBoxRef}>
-                <label className="w-24 text-slate-700 font-semibold text-right pr-2 shrink-0">Contact No :</label>
+                <label className="w-24 text-slate-700 font-semibold text-right pr-2 shrink-0">
+                  {tr('মোবাইল নং:', 'Contact No :')}
+                </label>
                 <div className="flex-1 relative">
                   <input
                     type="text"
@@ -917,14 +970,16 @@ export const OrderView: React.FC<OrderViewProps> = ({
                       setPhone(e.target.value);
                       setShowCustPhoneSug(true);
                     }}
-                    placeholder="মোবাইল নম্বর"
+                    placeholder={tr('মোবাইল নম্বর', 'Mobile number')}
                     autoComplete="off"
                     className="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono text-slate-900 focus:border-emerald-600 focus:outline-hidden"
                   />
                   {showCustPhoneSug && custPhoneMatches.length > 0 && (
                     <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-amber-400 rounded-md shadow-xl z-40 max-h-52 overflow-y-auto divide-y divide-slate-100">
                       <div className="px-2 py-1 bg-amber-50 text-[10px] font-bold text-amber-800 flex items-center justify-between sticky top-0 border-b border-amber-200">
-                        <span>নাম/নম্বর সাজেশন ({custPhoneMatches.length})</span>
+                        <span>
+                          {tr(`নাম/নম্বর সাজেশন (${custPhoneMatches.length})`, `Name/Phone Matches (${custPhoneMatches.length})`)}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setShowCustPhoneSug(false)}
@@ -945,7 +1000,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                         >
                           <div className="min-w-0">
                             <div className="font-mono font-bold text-emerald-800 truncate">
-                              {c.phone || 'নম্বর নেই'}
+                              {c.phone || tr('নম্বর নেই', 'No phone')}
                             </div>
                             <div className="text-[10px] text-slate-700 font-semibold truncate">
                               {c.name}{c.address ? ` • ${c.address}` : ''}
@@ -965,7 +1020,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
               <div className="flex items-center gap-1" ref={dealBoxRef}>
                 <label className="w-24 text-slate-700 font-semibold text-right pr-2 flex items-center justify-end gap-1 shrink-0">
                   <Briefcase className="w-3 h-3 text-emerald-600" />
-                  Cust. Deal :
+                  {tr('কাস্টমার ডিল:', 'Cust. Deal :')}
                 </label>
                 <div className="flex-1 relative">
                   <input
@@ -977,14 +1032,16 @@ export const OrderView: React.FC<OrderViewProps> = ({
                       setDeal(e.target.value);
                       setShowDealSug(true);
                     }}
-                    placeholder="ডিল বাছুন বা নতুন লিখুন"
+                    placeholder={tr('ডিল বাছুন বা নতুন লিখুন', 'Select or type deal name')}
                     autoComplete="off"
                     className="w-full bg-white border border-emerald-400/80 rounded px-2 py-1 text-slate-900 font-semibold focus:border-emerald-600 focus:outline-hidden"
                   />
                   {showDealSug && dealMatches.length > 0 && (
                     <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-emerald-400 rounded-md shadow-xl z-40 max-h-48 overflow-y-auto divide-y divide-slate-100">
                       <div className="px-2 py-1 bg-emerald-50 text-[10px] font-bold text-emerald-800 flex items-center justify-between sticky top-0 border-b border-emerald-200">
-                        <span>পূর্বের ডিল সাজেশন ({dealMatches.length})</span>
+                        <span>
+                          {tr(`পূর্বের ডিল সাজেশন (${dealMatches.length})`, `Saved Deals (${dealMatches.length})`)}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setShowDealSug(false)}
@@ -1006,7 +1063,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                         >
                           <span className="font-bold text-slate-900 truncate">{dealName}</span>
                           <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded shrink-0">
-                            Deal
+                            {tr('ডিল', 'Deal')}
                           </span>
                         </button>
                       ))}
@@ -1016,12 +1073,14 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-start">
-                <label className="w-24 text-slate-700 font-semibold text-right pr-2 pt-1">Comment :</label>
+                <label className="w-24 text-slate-700 font-semibold text-right pr-2 pt-1">
+                  {tr('মন্তব্য:', 'Comment :')}
+                </label>
                 <textarea
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   rows={2}
-                  placeholder="বিলে মুদ্রিত মন্তব্য"
+                  placeholder={tr('বিলে মুদ্রিত মন্তব্য', 'Note printed on invoice')}
                   className="flex-1 bg-white border border-slate-300 rounded px-2 py-1 text-slate-900 resize-none"
                 />
               </div>
@@ -1030,7 +1089,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
             {/* Column 2: Financials & Totals */}
             <div className="space-y-2">
               <div className="flex items-center">
-                <label className="w-28 text-slate-700 font-semibold text-right pr-2">Total Amount :</label>
+                <label className="w-28 text-slate-700 font-semibold text-right pr-2">
+                  {tr('মোট মূল্য:', 'Total Amount :')}
+                </label>
                 <input
                   type="text"
                   readOnly
@@ -1040,7 +1101,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-center gap-1">
-                <label className="w-28 text-slate-700 font-semibold text-right pr-2">লেবার / ভেন্ডিং :</label>
+                <label className="w-28 text-slate-700 font-semibold text-right pr-2">
+                  {tr('লেবার / ভেন্ডিং :', 'Labor / Adj :')}
+                </label>
                 <input
                   type="number"
                   step="any"
@@ -1054,17 +1117,19 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setAutoRound10(!autoRound10)}
-                  title="Auto 10 Round"
+                  title={tr('অটো ১০ রাউন্ড', 'Auto 10 Round')}
                   className={`px-2 py-1 rounded text-[11px] font-bold cursor-pointer transition ${
                     autoRound10 ? 'bg-emerald-700 text-white' : 'bg-slate-200 text-slate-700'
                   }`}
                 >
-                  Round
+                  {tr('রাউন্ড', 'Round')}
                 </button>
               </div>
 
               <div className="flex items-center">
-                <label className="w-28 text-slate-700 font-semibold text-right pr-2">Discount (ছাড়) :</label>
+                <label className="w-28 text-slate-700 font-semibold text-right pr-2">
+                  {tr('ছাড় (Discount) :', 'Discount :')}
+                </label>
                 <input
                   type="number"
                   value={discount}
@@ -1074,7 +1139,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-center">
-                <label className="w-28 text-slate-700 font-semibold text-right pr-2">পূর্বের বাকি :</label>
+                <label className="w-28 text-slate-700 font-semibold text-right pr-2">
+                  {tr('পূর্বের বাকি :', 'Previous Due :')}
+                </label>
                 <input
                   type="text"
                   readOnly
@@ -1084,8 +1151,8 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-center">
-                <label className="w-28 text-slate-900 font-bold text-right pr-2 text-emerald-800">
-                  সর্বমোট প্রদেয় :
+                <label className="w-28 font-bold text-right pr-2 text-emerald-800">
+                  {tr('সর্বমোট প্রদেয় :', 'Net Payable :')}
                 </label>
                 <input
                   type="text"
@@ -1097,7 +1164,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
 
               {/* Payment Section */}
               <div className="flex items-center gap-1 pt-1 border-t border-slate-200">
-                <label className="w-28 text-slate-700 font-semibold text-right pr-2">Cash (নগদ) :</label>
+                <label className="w-28 text-slate-700 font-semibold text-right pr-2">
+                  {tr('নগদ (Cash) :', 'Cash Paid :')}
+                </label>
                 <input
                   type="number"
                   value={cash}
@@ -1108,14 +1177,16 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   type="button"
                   onClick={handleFullPayment}
                   className="px-2 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded text-[11px] font-bold cursor-pointer"
-                  title="সম্পূর্ণ টাকা পরিশোধ"
+                  title={tr('সম্পূর্ণ টাকা পরিশোধ', 'Mark Full Payment')}
                 >
-                  Full
+                  {tr('ফুল', 'Full')}
                 </button>
               </div>
 
               <div className="flex items-center">
-                <label className="w-28 text-slate-700 font-semibold text-right pr-2">Bank (ব্যাংক) :</label>
+                <label className="w-28 text-slate-700 font-semibold text-right pr-2">
+                  {tr('ব্যাংক (Bank) :', 'Bank :')}
+                </label>
                 <input
                   type="number"
                   value={bank}
@@ -1125,7 +1196,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-center">
-                <label className="w-28 text-slate-700 font-semibold text-right pr-2">bKash (বিকাশ) :</label>
+                <label className="w-28 text-slate-700 font-semibold text-right pr-2">
+                  {tr('বিকাশ (bKash) :', 'bKash :')}
+                </label>
                 <input
                   type="number"
                   value={bkash}
@@ -1135,7 +1208,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="flex items-center">
-                <label className="w-28 text-slate-800 font-bold text-right pr-2 text-rose-800">Due (বাকি) :</label>
+                <label className="w-28 font-bold text-right pr-2 text-rose-800">
+                  {tr('বাকি (Due) :', 'Due Balance :')}
+                </label>
                 <input
                   type="text"
                   readOnly
@@ -1152,36 +1227,36 @@ export const OrderView: React.FC<OrderViewProps> = ({
               onClick={resetForm}
               className="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded font-semibold cursor-pointer transition shadow-xs"
             >
-              নতুন (New)
+              {tr('নতুন (New)', 'New')}
             </button>
             <button
               onClick={() => handleSave('none', false)}
               className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />
-              সংরক্ষণ (Save)
+              {tr('সংরক্ষণ (Save)', 'Save')}
             </button>
             <button
               onClick={() => handleSave('invoice', false)}
               className="px-3.5 py-2 bg-teal-800 hover:bg-teal-700 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />
-              Save + Invoice
+              {tr('সেভ + ইনভয়েস', 'Save + Invoice')}
             </button>
             <button
               onClick={() => handleSave('challan', false)}
               className="px-3.5 py-2 bg-indigo-800 hover:bg-indigo-700 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />
-              Save + Challan
+              {tr('সেভ + চালান', 'Save + Challan')}
             </button>
             <button
               onClick={() => handleSave('none', true)}
               className="px-3.5 py-2 bg-amber-700 hover:bg-amber-600 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
-              title="বিলটি সেভ করে স্টক আউট ও চালান ডেলিভারি পেন্ডিং কিউতে রাখুন"
+              title={tr('বিলটি সেভ করে স্টক আউট ও চালান ডেলিভারি পেন্ডিং কিউতে রাখুন', 'Save invoice and send to delivery pending queue')}
             >
               <Send className="w-3.5 h-3.5" />
-              Save + চালানে পাঠান
+              {tr('সেভ + চালানে পাঠান', 'Save + Delivery')}
             </button>
             {invoices.some((i) => i.no === invoiceNo) && (
               <button
@@ -1195,19 +1270,23 @@ export const OrderView: React.FC<OrderViewProps> = ({
                     executeDelete();
                   } else if (onRequireAdminAuth) {
                     onRequireAdminAuth(
-                      `চালান #${invoiceNo} মুছে ফেলা`,
+                      tr(`চালান #${invoiceNo} মুছে ফেলা`, `Delete Invoice #${invoiceNo}`),
                       executeDelete,
-                      `গ্রাহক: ${custName}`
+                      tr(`গ্রাহক: ${custName}`, `Customer: ${custName}`)
                     );
                   } else {
                     executeDelete();
                   }
                 }}
                 className="px-3.5 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
-                title={currentUser?.role === 'admin' ? 'সরাসরি চালান মুছুন (Admin Delete)' : 'এডমিন পারমিশন নিয়ে মুছুন'}
+                title={
+                  currentUser?.role === 'admin'
+                    ? tr('সরাসরি চালান মুছুন (Admin Delete)', 'Delete Invoice')
+                    : tr('এডমিন পারমিশন নিয়ে মুছুন', 'Delete with Admin Approval')
+                }
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                চালান মুছুন (Delete)
+                {tr('চালান মুছুন', 'Delete Invoice')}
               </button>
             )}
             {onOpenSmsComposer && canSendSms && (editingNo > 0 || lastSavedInvoice || (custName.trim() && lines.length > 0)) && (
@@ -1225,7 +1304,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                     const matchedCust = custId ? customers.find((c) => String(c.id) === custId) : undefined;
                     onOpenSmsComposer({
                       triggerType: 'invoice',
-                      title: `ইনভয়েস #${invoiceNo} — SMS পাঠান`,
+                      title: tr(`ইনভয়েস #${invoiceNo} — SMS পাঠান`, `Invoice #${invoiceNo} — Send SMS`),
                       recipients: [
                         {
                           custId: matchedCust?.id,
@@ -1246,18 +1325,18 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   }
                 }}
                 className="px-3.5 py-2 bg-sky-700 hover:bg-sky-600 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
-                title="গ্রাহকের মোবাইলে ইনভয়েস SMS পাঠান"
+                title={tr('গ্রাহকের মোবাইলে ইনভয়েস SMS পাঠান', 'Send Invoice SMS to customer')}
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 {lines.length > 0 && custName.trim()
-                  ? `Send SMS (#${invoiceNo})`
+                  ? `${tr('SMS পাঠান', 'Send SMS')} (#${invoiceNo})`
                   : lastSavedInvoice
-                  ? `Send SMS (#${lastSavedInvoice.no})`
-                  : 'Send SMS'}
+                  ? `${tr('SMS পাঠান', 'Send SMS')} (#${lastSavedInvoice.no})`
+                  : tr('SMS পাঠান', 'Send SMS')}
               </button>
             )}
             <div className="ml-auto flex items-center gap-2 text-slate-600 font-semibold text-xs">
-              <span>মোট Sft:</span>
+              <span>{tr('মোট Sft:', 'Total Sft:')}</span>
               <span className="font-mono font-bold text-slate-900 bg-slate-200 px-2 py-0.5 rounded">
                 {totalSftSum.toFixed(2)}
               </span>
@@ -1269,8 +1348,10 @@ export const OrderView: React.FC<OrderViewProps> = ({
             <div className="grid grid-cols-12 gap-1.5 items-end">
               <div className="col-span-12 sm:col-span-4">
                 <label className="block text-slate-700 font-semibold mb-0.5 flex items-center justify-between gap-1">
-                  <span>পণ্য নির্বাচন (Product) :</span>
-                  <span className="text-[10px] text-emerald-700 font-bold">মোট {products.length} টি</span>
+                  <span>{tr('পণ্য নির্বাচন (Product) :', 'Select Product :')}</span>
+                  <span className="text-[10px] text-emerald-700 font-bold">
+                    {tr(`মোট ${products.length} টি`, `${products.length} items`)}
+                  </span>
                 </label>
                 <div className="flex items-center gap-1">
                   <div className="flex-1 min-w-0">
@@ -1280,13 +1361,12 @@ export const OrderView: React.FC<OrderViewProps> = ({
                       onSelectProduct={(p) => handleProductSelect(p ? String(p.id) : '')}
                       addedProductIds={addedProductIds}
                       addedProductCodes={addedProductCodes}
-                      placeholder="পণ্য কোড বা নাম লিখুন (কিবোর্ড দিয়ে খুঁজুন)..."
                     />
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsProductPickerOpen(true)}
-                    title={`সকল ${products.length} টি পণ্যের পূর্ণ তালিকা থেকে বাছুন`}
+                    title={tr(`সকল ${products.length} টি পণ্যের পূর্ণ তালিকা থেকে বাছুন`, `Pick from all ${products.length} products`)}
                     className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded font-bold cursor-pointer transition shrink-0 text-xs"
                   >
                     ...
@@ -1295,7 +1375,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="col-span-6 sm:col-span-2">
-                <label className="block text-slate-700 font-semibold mb-0.5">Box (কার্টন)</label>
+                <label className="block text-slate-700 font-semibold mb-0.5">{tr('বক্স (Box)', 'Box')}</label>
                 <input
                   type="number"
                   value={itemBox}
@@ -1306,7 +1386,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="col-span-6 sm:col-span-1">
-                <label className="block text-slate-700 font-semibold mb-0.5">Piece</label>
+                <label className="block text-slate-700 font-semibold mb-0.5">{tr('পিস', 'Piece')}</label>
                 <input
                   type="number"
                   value={itemPiece}
@@ -1317,7 +1397,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="col-span-4 sm:col-span-2">
-                <label className="block text-slate-700 font-semibold mb-0.5">Total Sft</label>
+                <label className="block text-slate-700 font-semibold mb-0.5">{tr('মোট Sft', 'Total Sft')}</label>
                 <input
                   type="number"
                   step="any"
@@ -1329,7 +1409,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="col-span-4 sm:col-span-1">
-                <label className="block text-slate-700 font-semibold mb-0.5">Rate (দর)</label>
+                <label className="block text-slate-700 font-semibold mb-0.5">{tr('দর', 'Rate')}</label>
                 <input
                   type="number"
                   step="any"
@@ -1341,7 +1421,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
               </div>
 
               <div className="col-span-4 sm:col-span-1">
-                <label className="block text-slate-700 font-semibold mb-0.5">Total (টাকা)</label>
+                <label className="block text-slate-700 font-semibold mb-0.5">{tr('মোট (৳)', 'Total')}</label>
                 <input
                   type="text"
                   readOnly
@@ -1358,7 +1438,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   className="w-full py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center justify-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Add
+                  {tr('যোগ', 'Add')}
                 </button>
               </div>
             </div>
@@ -1386,14 +1466,14 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 <thead className="bg-slate-200 text-slate-800 font-bold border-b border-slate-300 sticky top-0">
                   <tr>
                     <th className="p-1.5 text-center w-8">SL</th>
-                    <th className="p-1.5">পণ্যের বিবরণ (Item Name)</th>
-                    <th className="p-1.5 text-center">সাইজ</th>
-                    <th className="p-1.5 text-center">Box</th>
-                    <th className="p-1.5 text-center">Piece</th>
+                    <th className="p-1.5">{tr('পণ্যের বিবরণ (Item Name)', 'Item Name')}</th>
+                    <th className="p-1.5 text-center">{tr('সাইজ', 'Size')}</th>
+                    <th className="p-1.5 text-center">{tr('বক্স', 'Box')}</th>
+                    <th className="p-1.5 text-center">{tr('পিস', 'Piece')}</th>
                     <th className="p-1.5 text-right">Sft</th>
-                    <th className="p-1.5 text-right">দর (৳)</th>
-                    <th className="p-1.5 text-right">মোট (৳)</th>
-                    <th className="p-1.5 text-center w-8">মুছুন</th>
+                    <th className="p-1.5 text-right">{tr('দর (৳)', 'Rate (৳)')}</th>
+                    <th className="p-1.5 text-right">{tr('মোট (৳)', 'Total (৳)')}</th>
+                    <th className="p-1.5 text-center w-8">{tr('মুছুন', 'Del')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -1423,7 +1503,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                             setLines(lines.filter((_, i) => i !== idx));
                             if (selectedLineIndex === idx) setSelectedLineIndex(-1);
                           }}
-                          title="এই আইটেমটি সরান"
+                          title={tr('এই আইটেমটি সরান', 'Remove item')}
                           className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1434,7 +1514,10 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   {lines.length === 0 && (
                     <tr>
                       <td colSpan={9} className="p-4 text-center text-slate-400 italic">
-                        এখনো কোনো আইটেম যোগ করা হয়নি। উপরে পণ্য ও পরিমাণ দিয়ে 'Add' চাপুন।
+                        {tr(
+                          "এখনো কোনো আইটেম যোগ করা হয়নি। উপরে পণ্য ও পরিমাণ দিয়ে 'যোগ/Add' চাপুন।",
+                          "No items added yet. Select a product and quantity above, then click 'Add'."
+                        )}
                       </td>
                     </tr>
                   )}
@@ -1445,7 +1528,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
             {lines.length > 0 && (
               <div className="p-1.5 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-xs">
                 <span className="text-slate-500 font-medium">
-                  {lines.length} টি পণ্য যোগ করা হয়েছে
+                  {tr(`${lines.length} টি পণ্য যোগ করা হয়েছে`, `${lines.length} item(s) added`)}
                 </span>
                 <button
                   type="button"
@@ -1454,7 +1537,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   className="px-2.5 py-1 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-semibold transition cursor-pointer flex items-center gap-1"
                 >
                   <Trash2 className="w-3 h-3" />
-                  চিহ্নিত লাইন মুছুন (Remove Line)
+                  {tr('চিহ্নিত লাইন মুছুন (Remove)', 'Remove Selected Line')}
                 </button>
               </div>
             )}
@@ -1473,7 +1556,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="চালান নং, গ্রাহক, ডিল, ফোন নম্বর খুঁজুন..."
+                placeholder={tr('চালান নং, গ্রাহক, ডিল, ফোন নম্বর খুঁজুন...', 'Search invoice #, customer, deal, phone...')}
                 className="w-full bg-white border border-slate-300 rounded pl-7 pr-2 py-1 text-slate-800 text-xs"
               />
             </div>
@@ -1484,7 +1567,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 setDateFrom(today);
                 setDateTo(today);
               }}
-              title="আজকের মেমু ফিল্টারে রিসেট করুন"
+              title={tr('আজকের মেমু ফিল্টারে রিসেট করুন', "Reset to today's invoices")}
               className="p-1 text-slate-600 hover:text-slate-900 border border-slate-300 rounded bg-white cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -1492,14 +1575,14 @@ export const OrderView: React.FC<OrderViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-slate-600 font-semibold">From:</span>
+            <span className="text-slate-600 font-semibold">{tr('হতে:', 'From:')}</span>
             <input
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
               className="bg-white border border-slate-300 rounded px-1.5 py-0.5 font-mono text-[11px]"
             />
-            <span className="text-slate-600 font-semibold">To:</span>
+            <span className="text-slate-600 font-semibold">{tr('পর্যন্ত:', 'To:')}</span>
             <input
               type="date"
               value={dateTo}
@@ -1519,7 +1602,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
               }`}
             >
-              আজকের
+              {tr('আজকের', 'Today')}
             </button>
             <button
               type="button"
@@ -1533,7 +1616,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
               }`}
             >
-              সব তারিখ
+              {tr('সব তারিখ', 'All Dates')}
             </button>
           </div>
         </div>
@@ -1543,13 +1626,13 @@ export const OrderView: React.FC<OrderViewProps> = ({
           <table className="w-full min-w-[520px] text-xs text-left border-collapse">
             <thead className="bg-slate-200 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
               <tr>
-                <th className="p-1.5 text-center w-8">SL</th>
-                <th className="p-1.5 text-center w-20">Invoice</th>
-                <th className="p-1.5">গ্রাহক ও ঠিকানা</th>
-                <th className="p-1.5">কাস্টমার ডিল</th>
-                <th className="p-1.5 text-right w-18">মূল্য (৳)</th>
-                <th className="p-1.5 text-center w-14">ডেলিভারি</th>
-                <th className="p-1.5 text-center w-8">মুছুন</th>
+                <th className="p-1.5 text-center w-8">{tr('নং', 'SL')}</th>
+                <th className="p-1.5 text-center w-20">{tr('চালান', 'Invoice')}</th>
+                <th className="p-1.5">{tr('গ্রাহক ও ঠিকানা', 'Customer & Address')}</th>
+                <th className="p-1.5">{tr('কাস্টমার ডিল', 'Customer Deal')}</th>
+                <th className="p-1.5 text-right w-18">{tr('মূল্য (৳)', 'Amount (৳)')}</th>
+                <th className="p-1.5 text-center w-14">{tr('ডেলিভারি', 'Delivery')}</th>
+                <th className="p-1.5 text-center w-8">{tr('মুছুন', 'Del')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1589,7 +1672,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                             e.stopPropagation();
                             handleOpenDealChangeModal(inv);
                           }}
-                          title="মেমুতে ডিলের নাম পরিবর্তন করুন"
+                          title={tr('মেমুতে ডিলের নাম পরিবর্তন করুন', 'Change deal name on invoice')}
                           className="p-0.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded"
                         >
                           <Edit2 className="w-3 h-3" />
@@ -1609,7 +1692,11 @@ export const OrderView: React.FC<OrderViewProps> = ({
                             : 'bg-rose-100 text-rose-800'
                         }`}
                       >
-                        {deliveryStatus === 'delivered' ? 'সম্পূর্ণ' : deliveryStatus === 'partial' ? 'আংশিক' : 'পেন্ডিং'}
+                        {deliveryStatus === 'delivered'
+                          ? tr('সম্পূর্ণ', 'Delivered')
+                          : deliveryStatus === 'partial'
+                          ? tr('আংশিক', 'Partial')
+                          : tr('পেন্ডিং', 'Pending')}
                       </span>
                     </td>
                     <td className="p-1.5 text-center">
@@ -1627,15 +1714,22 @@ export const OrderView: React.FC<OrderViewProps> = ({
                             executeDelete();
                           } else if (onRequireAdminAuth) {
                             onRequireAdminAuth(
-                              `চালান #${inv.no} মুছে ফেলা`,
+                              tr(`চালান #${inv.no} মুছে ফেলা`, `Delete Invoice #${inv.no}`),
                               executeDelete,
-                              `গ্রাহক: ${inv.custName} | মূল্য: ৳ ${formatMoney(sub2)}`
+                              tr(
+                                `গ্রাহক: ${inv.custName} | মূল্য: ৳ ${formatMoney(sub2)}`,
+                                `Customer: ${inv.custName} | Amount: ৳ ${formatMoney(sub2)}`
+                              )
                             );
                           } else {
                             executeDelete();
                           }
                         }}
-                        title={currentUser?.role === 'admin' ? 'সরাসরি চালান মুছুন (Admin Delete)' : 'এডমিন পারমিশন নিয়ে মুছুন'}
+                        title={
+                          currentUser?.role === 'admin'
+                            ? tr('সরাসরি চালান মুছুন (Admin Delete)', 'Delete invoice directly (Admin)')
+                            : tr('এডমিন পারমিশন নিয়ে মুছুন', 'Requires admin permission to delete')
+                        }
                         className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1648,8 +1742,11 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 <tr>
                   <td colSpan={7} className="p-6 text-center text-slate-400">
                     {invoices.length === 0
-                      ? 'কোনো চালান পাওয়া যায়নি'
-                      : 'নির্বাচিত তারিখে কোনো মেমু পাওয়া যায়নি — পুরাতন মেমু দেখতে From/To তারিখ পরিবর্তন করুন'}
+                      ? tr('কোনো চালান পাওয়া যায়নি', 'No invoices found')
+                      : tr(
+                          'নির্বাচিত তারিখে কোনো মেমু পাওয়া যায়নি — পুরাতন মেমু দেখতে তারিখ পরিবর্তন করুন',
+                          'No invoices found for the selected dates — change From/To dates to view older invoices'
+                        )}
                   </td>
                 </tr>
               )}
@@ -1661,12 +1758,14 @@ export const OrderView: React.FC<OrderViewProps> = ({
         <div className="p-2.5 bg-slate-100 border-t border-slate-300 space-y-2">
           <div className="bg-white p-2 rounded border border-slate-200 text-xs font-mono space-y-0.5 text-slate-800">
             <div className="flex justify-between font-bold">
-              <span>মোট বিল: {filteredInvoices.length} টি</span>
-              <span className="text-emerald-800">বিক্রয়: ৳ {formatMoney(sumSalesSub2)}</span>
+              <span>{tr(`মোট বিল: ${filteredInvoices.length} টি`, `Total Bills: ${filteredInvoices.length}`)}</span>
+              <span className="text-emerald-800">{tr('বিক্রয়:', 'Sales:')} ৳ {formatMoney(sumSalesSub2)}</span>
             </div>
             <div className="flex justify-between text-[11px] text-slate-600">
-              <span>মোট জমা: ৳ {formatMoney(sumPaid)}</span>
-              <span className="text-rose-700 font-semibold">বাকি: ৳ {formatMoney(sumSalesSub2 - sumPaid)}</span>
+              <span>{tr('মোট জমা:', 'Total Paid:')} ৳ {formatMoney(sumPaid)}</span>
+              <span className="text-rose-700 font-semibold">
+                {tr('বাকি:', 'Due:')} ৳ {formatMoney(sumSalesSub2 - sumPaid)}
+              </span>
             </div>
           </div>
 
@@ -1675,31 +1774,43 @@ export const OrderView: React.FC<OrderViewProps> = ({
             <button
               onClick={() => {
                 if (currentUser?.role === 'staff' && permissions && !permissions.canEditInvoice) {
-                  setStatusMsg('চালান সংশোধন করার অনুমতি শুধুমাত্র এডমিনের রয়েছে।');
+                  setStatusMsg(
+                    tr('চালান সংশোধন করার অনুমতি শুধুমাত্র এডমিনের রয়েছে।', 'Only admins have permission to edit invoices.')
+                  );
                   return;
                 }
                 if (selectedRightInvoice) handleLoadSelectedInvoice(selectedRightInvoice);
               }}
               disabled={!selectedRightInvoice || (currentUser?.role === 'staff' && permissions?.canEditInvoice === false)}
               className="py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold transition cursor-pointer text-center"
-              title={currentUser?.role === 'staff' && permissions?.canEditInvoice === false ? 'চালান সংশোধন অনুমতি নেই' : 'চালান লোড করুন'}
+              title={
+                currentUser?.role === 'staff' && permissions?.canEditInvoice === false
+                  ? tr('চালান সংশোধন অনুমতি নেই', 'No permission to edit invoice')
+                  : tr('চালান লোড করুন', 'Load invoice')
+              }
             >
-              Load / Edit
+              {tr('লোড / এডিট', 'Load / Edit')}
             </button>
             <button
               onClick={() => {
                 if (currentUser?.role === 'staff' && permissions && !permissions.canChangeDeal) {
-                  setStatusMsg('ডিল পরিবর্তন করার অনুমতি শুধুমাত্র এডমিনের রয়েছে।');
+                  setStatusMsg(
+                    tr('ডিল পরিবর্তন করার অনুমতি শুধুমাত্র এডমিনের রয়েছে।', 'Only admins have permission to change deals.')
+                  );
                   return;
                 }
                 if (selectedRightInvoice) handleOpenDealChangeModal(selectedRightInvoice);
               }}
               disabled={!selectedRightInvoice || (currentUser?.role === 'staff' && permissions?.canChangeDeal === false)}
               className="py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold transition cursor-pointer flex items-center justify-center gap-1"
-              title={currentUser?.role === 'staff' && permissions?.canChangeDeal === false ? 'ডিল পরিবর্তন অনুমতি নেই' : 'ভুলে অন্যের নাম দেওয়া ডিল পরিবর্তন করুন'}
+              title={
+                currentUser?.role === 'staff' && permissions?.canChangeDeal === false
+                  ? tr('ডিল পরিবর্তন অনুমতি নেই', 'No permission to change deal')
+                  : tr('ভুলে অন্যের নাম দেওয়া ডিল পরিবর্তন করুন', 'Change deal name assigned by mistake')
+              }
             >
               <Edit2 className="w-3 h-3" />
-              ডিল পরিবর্তন
+              {tr('ডিল পরিবর্তন', 'Change Deal')}
             </button>
             <button
               onClick={() => {
@@ -1707,10 +1818,10 @@ export const OrderView: React.FC<OrderViewProps> = ({
               }}
               disabled={!selectedRightInvoice}
               className="py-1.5 bg-blue-700 hover:bg-blue-600 disabled:opacity-40 text-white rounded font-bold transition cursor-pointer flex items-center justify-center gap-1"
-              title="চালান পেন্ডিং ডেলিভারি কিউতে পাঠান"
+              title={tr('চালান পেন্ডিং ডেলিভারি কিউতে পাঠান', 'Send invoice to pending delivery queue')}
             >
               <Send className="w-3 h-3" />
-              চালানে পাঠান
+              {tr('চালানে পাঠান', 'To Delivery')}
             </button>
           </div>
 
@@ -1725,7 +1836,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
               className="flex-1 py-1.5 bg-teal-800 hover:bg-teal-700 disabled:opacity-40 text-white rounded font-bold transition cursor-pointer flex items-center justify-center gap-1 shadow-xs"
             >
               <Printer className="w-3.5 h-3.5" />
-              ইনভয়েস প্রিন্ট (Invoice)
+              {tr('ইনভয়েস প্রিন্ট', 'Print Invoice')}
             </button>
             <button
               onClick={() => {
@@ -1737,7 +1848,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
               className="flex-1 py-1.5 bg-indigo-800 hover:bg-indigo-700 disabled:opacity-40 text-white rounded font-bold transition cursor-pointer flex items-center justify-center gap-1 shadow-xs"
             >
               <Truck className="w-3.5 h-3.5" />
-              চালান প্রিন্ট (Challan)
+              {tr('চালান প্রিন্ট', 'Print Challan')}
             </button>
             {onOpenSmsComposer && canSendSms && (
               <button
@@ -1747,7 +1858,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 }}
                 disabled={!selectedRightInvoice}
                 className="px-3 py-1.5 bg-sky-700 hover:bg-sky-600 disabled:opacity-30 disabled:cursor-not-allowed text-white rounded font-bold transition cursor-pointer flex items-center gap-1 shadow-xs"
-                title="নির্বাচিত ইনভয়েসের গ্রাহককে SMS পাঠান"
+                title={tr('নির্বাচিত ইনভয়েসের গ্রাহককে SMS পাঠান', 'Send SMS to selected invoice customer')}
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 SMS
@@ -1763,11 +1874,19 @@ export const OrderView: React.FC<OrderViewProps> = ({
 
                 if (onRequireAdminAuth) {
                   onRequireAdminAuth(
-                    `চালান/ইনভয়েস #${selectedRightInvoice.no} স্থায়ীভাবে মুছে ফেলা`,
+                    tr(
+                      `চালান/ইনভয়েস #${selectedRightInvoice.no} স্থায়ীভাবে মুছে ফেলা`,
+                      `Permanently Delete Invoice #${selectedRightInvoice.no}`
+                    ),
                     executeDelete,
-                    `গ্রাহক: ${selectedRightInvoice.custName} | বিক্রয় মূল্য: ৳ ${formatMoney(
-                      selectedRightInvoice.items.reduce((s, it) => s + (it.total || 0), 0)
-                    )}`
+                    tr(
+                      `গ্রাহক: ${selectedRightInvoice.custName} | বিক্রয় মূল্য: ৳ ${formatMoney(
+                        selectedRightInvoice.items.reduce((s, it) => s + (it.total || 0), 0)
+                      )}`,
+                      `Customer: ${selectedRightInvoice.custName} | Sales Value: ৳ ${formatMoney(
+                        selectedRightInvoice.items.reduce((s, it) => s + (it.total || 0), 0)
+                      )}`
+                    )
                   );
                 } else {
                   executeDelete();
@@ -1775,7 +1894,11 @@ export const OrderView: React.FC<OrderViewProps> = ({
               }}
               disabled={!selectedRightInvoice}
               className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-30 disabled:cursor-not-allowed text-white rounded font-bold transition cursor-pointer"
-              title={currentUser?.role === 'staff' ? 'ইউজার হিসেবে ডিলিট করতে এডমিন পারমিশন প্রয়োজন' : 'চালান মুছে ফেলুন (Direct Admin Delete)'}
+              title={
+                currentUser?.role === 'staff'
+                  ? tr('ইউজার হিসেবে ডিলিট করতে এডমিন পারমিশন প্রয়োজন', 'Admin permission required for staff delete')
+                  : tr('চালান মুছে ফেলুন (Direct Admin Delete)', 'Delete invoice (Admin)')
+              }
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -1790,7 +1913,9 @@ export const OrderView: React.FC<OrderViewProps> = ({
             <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <Briefcase className="w-4 h-4 text-amber-400" />
-                <h3 className="font-bold text-sm text-slate-100">মেমুতে ডিলের নাম পরিবর্তন করুন</h3>
+                <h3 className="font-bold text-sm text-slate-100">
+                  {tr('মেমুতে ডিলের নাম পরিবর্তন করুন', 'Change Deal Name on Invoice')}
+                </h3>
               </div>
               <button
                 onClick={() => setChangeDealModalOpen(false)}
@@ -1803,39 +1928,46 @@ export const OrderView: React.FC<OrderViewProps> = ({
             <div className="p-4 space-y-3">
               <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-semibold">চালান নম্বর:</span>
+                  <span className="text-slate-500 font-semibold">{tr('চালান নম্বর:', 'Invoice No:')}</span>
                   <span className="font-mono font-bold text-slate-900">#{invoiceToChangeDeal.no}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-semibold">গ্রাহকের নাম:</span>
+                  <span className="text-slate-500 font-semibold">{tr('গ্রাহকের নাম:', 'Customer Name:')}</span>
                   <span className="font-bold text-slate-900">{invoiceToChangeDeal.custName}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-semibold">বর্তমান ডিল:</span>
-                  <span className="font-semibold text-rose-700">{invoiceToChangeDeal.deal || '(কোন ডিল নেই)'}</span>
+                  <span className="text-slate-500 font-semibold">{tr('বর্তমান ডিল:', 'Current Deal:')}</span>
+                  <span className="font-semibold text-rose-700">
+                    {invoiceToChangeDeal.deal || tr('(কোন ডিল নেই)', '(No Deal)')}
+                  </span>
                 </div>
               </div>
 
               <div>
                 <label className="block text-slate-700 font-bold mb-1">
-                  সঠিক ডিল / রেফারেন্স নির্বাচন করুন বা লিখুন:
+                  {tr('সঠিক ডিল / রেফারেন্স নির্বাচন করুন বা লিখুন:', 'Select or enter the correct Deal / Reference:')}
                 </label>
                 <input
                   type="text"
                   list="dealer-deals-datalist"
                   value={newDealInput}
                   onChange={(e) => setNewDealInput(e.target.value)}
-                  placeholder="ডিল বাছুন বা নতুন লিখুন"
+                  placeholder={tr('ডিল বাছুন বা নতুন লিখুন', 'Choose or type a deal')}
                   className="w-full bg-white border border-emerald-500 rounded px-3 py-2 text-slate-900 font-bold focus:outline-hidden"
                 />
                 <p className="text-[10px] text-slate-500 mt-1">
-                  ভুলে একজনের জায়গায় অন্য কারো নাম দেওয়া হয়ে থাকলে এখান থেকে সহজেই পরিবর্তন করা যাবে এবং নতুন নামটি সাথে সাথে ডাটাবেসে সেভ থাকবে।
+                  {tr(
+                    'ভুলে একজনের জায়গায় অন্য কারো নাম দেওয়া হয়ে থাকলে এখান থেকে সহজেই পরিবর্তন করা যাবে এবং নতুন নামটি সাথে সাথে ডাটাবেসে সেভ থাকবে।',
+                    'If another name was assigned by mistake, change it here and it will immediately update in the database.'
+                  )}
                 </p>
               </div>
 
               {/* Quick Select Buttons from Existing Deals */}
               <div>
-                <label className="block text-slate-600 font-semibold mb-1">সংরক্ষিত ডিলসমূহ থেকে বাছুন:</label>
+                <label className="block text-slate-600 font-semibold mb-1">
+                  {tr('সংরক্ষিত ডিলসমূহ থেকে বাছুন:', 'Quick select from saved deals:')}
+                </label>
                 <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1 bg-slate-50 rounded border border-slate-200">
                   {allDealSuggestions.map((dealName) => (
                     <button
@@ -1856,7 +1988,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   onClick={() => setChangeDealModalOpen(false)}
                   className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold transition"
                 >
-                  বাতিল
+                  {tr('বাতিল', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -1864,7 +1996,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold transition shadow-xs flex items-center gap-1.5"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  পরিবর্তন নিশ্চিত করুন
+                  {tr('পরিবর্তন নিশ্চিত করুন', 'Confirm Change')}
                 </button>
               </div>
             </div>
@@ -1880,10 +2012,16 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 <Package className="w-4 h-4 text-emerald-400" />
                 <div>
                   <h3 className="font-bold text-sm text-slate-100">
-                    সকল পণ্যের তালিকা থেকে বাছুন (Product Picker) — {products.length} টি পণ্য
+                    {tr(
+                      `সকল পণ্যের তালিকা থেকে বাছুন (Product Picker) — ${products.length} টি পণ্য`,
+                      `Product Picker — ${products.length} Product(s)`
+                    )}
                   </h3>
                   <p className="text-[10px] text-slate-400">
-                    কোড, নাম বা ক্যাটাগরি দিয়ে ফিল্টার করে যেকোনো পণ্যে ক্লিক করুন
+                    {tr(
+                      'কোড, নাম বা ক্যাটাগরি দিয়ে ফিল্টার করে যেকোনো পণ্যে ক্লিক করুন',
+                      'Filter by code, name or category and click any product to select'
+                    )}
                   </p>
                 </div>
               </div>
@@ -1904,7 +2042,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   autoFocus
                   value={prodPickerSearch}
                   onChange={(e) => setProdPickerSearch(e.target.value)}
-                  placeholder="কোড, নাম, সাইজ বা আইডি লিখুন..."
+                  placeholder={tr('কোড, নাম, সাইজ বা আইডি লিখুন...', 'Type code, name, size or ID...')}
                   className="w-full bg-white border border-slate-300 rounded pl-8 pr-2 py-1.5 text-slate-900"
                 />
               </div>
@@ -1913,7 +2051,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 onChange={(e) => setProdPickerCategory(e.target.value)}
                 className="bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-800 font-semibold"
               >
-                <option value="all">সব ক্যাটাগরি ({products.length})</option>
+                <option value="all">{tr(`সব ক্যাটাগরি (${products.length})`, `All Categories (${products.length})`)}</option>
                 {productPickerCategories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
@@ -1921,7 +2059,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                 ))}
               </select>
               <span className="font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded">
-                পাওয়া গেছে: {filteredPickerProducts.length} টি
+                {tr(`পাওয়া গেছে: ${filteredPickerProducts.length} টি`, `Found: ${filteredPickerProducts.length}`)}
               </span>
             </div>
 
@@ -1929,14 +2067,14 @@ export const OrderView: React.FC<OrderViewProps> = ({
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="bg-slate-200 text-slate-800 font-bold border-b border-slate-300 sticky top-0">
                   <tr>
-                    <th className="p-2 text-center w-20">PID</th>
-                    <th className="p-2">কোড</th>
-                    <th className="p-2">পণ্যের নাম</th>
-                    <th className="p-2">ক্যাটাগরি</th>
-                    <th className="p-2 text-center">সাইজ</th>
-                    <th className="p-2 text-right">দর (৳)</th>
-                    <th className="p-2 text-right">স্টক</th>
-                    <th className="p-2 text-center w-20">বাছুন</th>
+                    <th className="p-2 text-center w-20">{tr('আইডি', 'PID')}</th>
+                    <th className="p-2">{tr('কোড', 'Code')}</th>
+                    <th className="p-2">{tr('পণ্যের নাম', 'Product Name')}</th>
+                    <th className="p-2">{tr('ক্যাটাগরি', 'Category')}</th>
+                    <th className="p-2 text-center">{tr('সাইজ', 'Size')}</th>
+                    <th className="p-2 text-right">{tr('দর (৳)', 'Rate (৳)')}</th>
+                    <th className="p-2 text-right">{tr('স্টক', 'Stock')}</th>
+                    <th className="p-2 text-center w-20">{tr('বাছুন', 'Pick')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1959,13 +2097,13 @@ export const OrderView: React.FC<OrderViewProps> = ({
                           {p.name}
                           {isAlreadyAdded && (
                             <span className="ml-1.5 px-1.5 py-0.2 bg-rose-100 text-rose-700 rounded text-[10px] font-bold">
-                              যোগ করা আছে
+                              {tr('যোগ করা আছে', 'Added')}
                             </span>
                           )}
                         </td>
                         <td className="p-2 text-slate-600">{p.category || '—'}</td>
                         <td className="p-2 text-center font-mono text-slate-600">
-                          {p.isTile && p.w && p.h ? `${p.w}x${p.h}"` : 'Non-Tile'}
+                          {p.isTile && p.w && p.h ? `${p.w}x${p.h}"` : tr('অন্যান্য', 'Non-Tile')}
                         </td>
                         <td className="p-2 text-right font-mono font-bold text-slate-800">
                           ৳ {formatMoney(p.price || p.rate || 0)}
@@ -1978,7 +2116,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                             type="button"
                             className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer"
                           >
-                            নির্বাচন
+                            {tr('নির্বাচন', 'Select')}
                           </button>
                         </td>
                       </tr>
@@ -1987,7 +2125,7 @@ export const OrderView: React.FC<OrderViewProps> = ({
                   {filteredPickerProducts.length === 0 && (
                     <tr>
                       <td colSpan={8} className="p-6 text-center text-slate-400">
-                        কোনো পণ্য পাওয়া যায়নি
+                        {tr('কোনো পণ্য পাওয়া যায়নি', 'No products found')}
                       </td>
                     </tr>
                   )}

@@ -4,6 +4,7 @@ import { StorageService } from '../services/storage';
 import { FirestoreSyncService } from '../services/firestoreSync';
 import { formatMoney, parseNum } from '../utils/numberWords';
 import { Users, Search, Plus, Save, Trash2, ShoppingBag, X, Phone, MapPin, AlertCircle, Briefcase } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface CustomerViewProps {
   customers: Customer[];
@@ -30,6 +31,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
   currentUser,
   onRequireAdminAuth,
 }) => {
+  const { tr } = useLanguage();
   const [selectedCust, setSelectedCust] = useState<Customer | null>(null);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -144,7 +146,10 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
   const handlePickSuggestion = (cust: Customer) => {
     handleSelectRow(cust);
     setStatusMsg({
-      text: `পুরাতন গ্রাহক "${cust.name}" (ID: #${cust.id}) লোড করা হয়েছে। নতুন গ্রাহক যোগ করতে চাইলে 'নতুন (New)' চাপুন।`,
+      text: tr(
+        `পুরাতন গ্রাহক "${cust.name}" (ID: #${cust.id}) লোড করা হয়েছে। নতুন গ্রাহক যোগ করতে চাইলে 'নতুন (New)' চাপুন।`,
+        `Existing customer "${cust.name}" (ID: #${cust.id}) loaded. Click 'New' to add a new customer.`
+      ),
       type: 'info',
     });
   };
@@ -165,7 +170,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
 
   const handleSave = () => {
     if (!name.trim()) {
-      setStatusMsg({ text: 'গ্রাহকের নাম দিন।', type: 'error' });
+      setStatusMsg({ text: tr('গ্রাহকের নাম দিন।', 'Please enter customer name.'), type: 'error' });
       return;
     }
 
@@ -196,7 +201,10 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
     setShowNameSuggestions(false);
     setShowPhoneSuggestions(false);
     setShowDealSuggestions(false);
-    setStatusMsg({ text: `গ্রাহক সংরক্ষিত হয়েছে! ID: ${cust.id}`, type: 'success' });
+    setStatusMsg({
+      text: tr(`গ্রাহক সংরক্ষিত হয়েছে! ID: ${cust.id}`, `Customer saved! ID: ${cust.id}`),
+      type: 'success',
+    });
   };
 
   const handleDelete = () => {
@@ -208,9 +216,12 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
 
     if (onRequireAdminAuth) {
       onRequireAdminAuth(
-        `গ্রাহক '${selectedCust.name}' এর তথ্য মুছে ফেলা`,
+        tr(`গ্রাহক '${selectedCust.name}' এর তথ্য মুছে ফেলা`, `Delete customer '${selectedCust.name}'`),
         executeDelete,
-        `গ্রাহক আইডি: #${selectedCust.id} | মোবাইল: ${selectedCust.phone || '—'} | ডিলার: ${selectedCust.deal || '—'}`
+        tr(
+          `গ্রাহক আইডি: #${selectedCust.id} | মোবাইল: ${selectedCust.phone || '—'} | ডিলার: ${selectedCust.deal || '—'}`,
+          `Customer ID: #${selectedCust.id} | Phone: ${selectedCust.phone || '—'} | Deal: ${selectedCust.deal || '—'}`
+        )
       );
     } else {
       executeDelete();
@@ -271,7 +282,9 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-emerald-600" />
-            <h2 className="font-bold text-base text-slate-800">গ্রাহক বাছাই করুন (Select Customer)</h2>
+            <h2 className="font-bold text-base text-slate-800">
+              {tr('গ্রাহক বাছাই করুন (Select Customer)', 'Select Customer')}
+            </h2>
           </div>
           {onClosePickModal && (
             <button
@@ -288,14 +301,18 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
       <div className="bg-white border border-slate-300 rounded-lg p-4 shadow-2xs space-y-3 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">গ্রাহক আইডি (Customer ID):</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('গ্রাহক আইডি (Customer ID):', 'Customer ID:')}
+            </label>
             <div className="bg-slate-100 border border-slate-300 rounded px-2.5 py-1.5 font-mono font-bold text-slate-700">
-              {selectedCust ? selectedCust.id : '(নতুন আইডি স্বয়ংক্রিয় হবে)'}
+              {selectedCust ? selectedCust.id : tr('(নতুন আইডি স্বয়ংক্রিয় হবে)', '(Auto-generated ID)')}
             </div>
           </div>
 
           <div ref={nameFieldRef} className="relative">
-            <label className="block text-slate-700 font-semibold mb-1">গ্রাহকের নাম (Name) : *</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('গ্রাহকের নাম (Name) : *', 'Customer Name: *')}
+            </label>
             <input
               type="text"
               value={name}
@@ -307,14 +324,19 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                   setShowPhoneSuggestions(true);
                 }
               }}
-              placeholder="পূর্ণ নাম"
+              placeholder={tr('পূর্ণ নাম', 'Full Name')}
               autoComplete="off"
               className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-medium text-slate-900 focus:border-emerald-600 focus:outline-hidden"
             />
             {showNameSuggestions && nameMatchedCustomers.length > 0 && (
               <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-amber-400 rounded-md shadow-xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-100">
                 <div className="px-2.5 py-1 bg-amber-50 text-[10px] font-bold text-amber-800 flex items-center justify-between sticky top-0 border-b border-amber-200">
-                  <span>পুরাতন গ্রাহকের নামের মিল ({nameMatchedCustomers.length} জন)</span>
+                  <span>
+                    {tr(
+                      `পুরাতন গ্রাহকের নামের মিল (${nameMatchedCustomers.length} জন)`,
+                      `Matching Customers (${nameMatchedCustomers.length})`
+                    )}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setShowNameSuggestions(false)}
@@ -339,7 +361,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                       </div>
                       <div className="text-[10px] text-slate-500 flex items-center gap-2 truncate">
                         <span className="inline-flex items-center gap-0.5 font-mono text-emerald-700 font-semibold">
-                          <Phone className="w-2.5 h-2.5" /> {c.phone || 'নম্বর নেই'}
+                          <Phone className="w-2.5 h-2.5" /> {c.phone || tr('নম্বর নেই', 'No phone')}
                         </span>
                         {c.address && (
                           <span className="inline-flex items-center gap-0.5 truncate">
@@ -349,7 +371,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                       </div>
                     </div>
                     <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                      বাছাই
+                      {tr('বাছাই', 'Pick')}
                     </span>
                   </button>
                 ))}
@@ -358,7 +380,9 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
           </div>
 
           <div ref={phoneFieldRef} className="relative">
-            <label className="block text-slate-700 font-semibold mb-1">মোবাইল (Phone) :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('মোবাইল (Phone) :', 'Phone:')}
+            </label>
             <input
               type="text"
               value={phone}
@@ -367,14 +391,19 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                 setPhone(e.target.value);
                 setShowPhoneSuggestions(true);
               }}
-              placeholder="মোবাইল নম্বর"
+              placeholder={tr('মোবাইল নম্বর', 'Mobile number')}
               autoComplete="off"
               className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-900 focus:border-emerald-600 focus:outline-hidden"
             />
             {showPhoneSuggestions && phoneMatchedCustomers.length > 0 && (
                 <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-amber-400 rounded-md shadow-xl z-40 max-h-56 overflow-y-auto divide-y divide-slate-100">
                   <div className="px-2.5 py-1 bg-amber-50 text-[10px] font-bold text-amber-800 flex items-center justify-between sticky top-0 border-b border-amber-200">
-                    <span>পুরাতন গ্রাহকের নম্বর সাজেশন ({phoneMatchedCustomers.length} জন)</span>
+                    <span>
+                      {tr(
+                        `পুরাতন গ্রাহকের নম্বর সাজেশন (${phoneMatchedCustomers.length} জন)`,
+                        `Phone Suggestions (${phoneMatchedCustomers.length})`
+                      )}
+                    </span>
                     <button
                       type="button"
                       onClick={() => setShowPhoneSuggestions(false)}
@@ -395,7 +424,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="font-mono font-bold text-emerald-800 text-xs">
-                          {c.phone || 'নম্বর নেই'}
+                          {c.phone || tr('নম্বর নেই', 'No phone')}
                         </div>
                         <div className="text-[11px] text-slate-700 font-semibold truncate">
                           {c.name} <span className="text-[10px] font-mono text-slate-500">(#{c.id})</span>
@@ -403,7 +432,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                         </div>
                       </div>
                       <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                        বাছাই
+                        {tr('বাছাই', 'Pick')}
                       </span>
                     </button>
                   ))}
@@ -412,18 +441,22 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">সংক্ষিপ্ত ঠিকানা (Address) :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('সংক্ষিপ্ত ঠিকানা (Address) :', 'Address:')}
+            </label>
             <input
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="ঠিকানা"
+              placeholder={tr('ঠিকানা', 'Address')}
               className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900"
             />
           </div>
 
           <div ref={dealFieldRef} className="relative">
-            <label className="block text-slate-700 font-semibold mb-1">Deal / Contact :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('ডিল / কন্টাক্ট (Deal) :', 'Deal / Contact:')}
+            </label>
             <datalist id="customer-deals-datalist">
               {allDealSuggestions.map((dName) => (
                 <option key={dName} value={dName} />
@@ -438,7 +471,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                 setDeal(e.target.value);
                 setShowDealSuggestions(true);
               }}
-              placeholder="ডিলার / কন্টাক্টর নাম লিখুন বা বাছুন"
+              placeholder={tr('ডিলার / কন্টাক্টর নাম লিখুন বা বাছুন', 'Enter or select deal/reference')}
               autoComplete="off"
               className="w-full bg-white border border-emerald-400/80 rounded px-2.5 py-1.5 font-semibold text-slate-900 focus:border-emerald-600 focus:outline-hidden"
             />
@@ -447,7 +480,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                 <div className="px-2.5 py-1 bg-emerald-50 text-[10px] font-bold text-emerald-800 flex items-center justify-between sticky top-0 border-b border-emerald-200">
                   <span className="inline-flex items-center gap-1">
                     <Briefcase className="w-3 h-3" />
-                    পূর্বের ডিল (Deal) সাজেশন ({dealMatches.length})
+                    {tr(`পূর্বের ডিল সাজেশন (${dealMatches.length})`, `Deal Suggestions (${dealMatches.length})`)}
                   </span>
                   <button
                     type="button"
@@ -470,7 +503,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                   >
                     <span className="font-bold text-slate-900 text-xs truncate">{dName}</span>
                     <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                      বাছাই
+                      {tr('বাছাই', 'Select')}
                     </span>
                   </button>
                 ))}
@@ -479,7 +512,9 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">পুরাতন প্রারম্ভিক বাকি (Opening Due) :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('পুরাতন প্রারম্ভিক বাকি (Opening Due) :', 'Opening Due:')}
+            </label>
             <input
               type="text"
               value={openDue}
@@ -490,7 +525,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
           </div>
 
           <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-4 bg-slate-50 border border-slate-200 rounded px-3 py-2">
-            <span className="font-bold text-slate-700">SMS অনুমতি ও অপ্ট-আউট:</span>
+            <span className="font-bold text-slate-700">{tr('SMS অনুমতি ও অপ্ট-আউট:', 'SMS Consent & Opt-Out:')}</span>
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -498,7 +533,9 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                 onChange={(e) => setSmsConsent(e.target.checked)}
                 className="w-4 h-4 accent-emerald-700 cursor-pointer"
               />
-              <span className="font-semibold text-emerald-800">গ্রাহক SMS পাওয়ার সম্মতি দিয়েছেন (Consent)</span>
+              <span className="font-semibold text-emerald-800">
+                {tr('গ্রাহক SMS পাওয়ার সম্মতি দিয়েছেন (Consent)', 'Customer Consented to SMS')}
+              </span>
             </label>
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
@@ -507,7 +544,9 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                 onChange={(e) => setSmsOptOut(e.target.checked)}
                 className="w-4 h-4 accent-rose-600 cursor-pointer"
               />
-              <span className="font-semibold text-rose-700">SMS পাঠানো বন্ধ রাখুন (Opt-Out)</span>
+              <span className="font-semibold text-rose-700">
+                {tr('SMS পাঠানো বন্ধ রাখুন (Opt-Out)', 'Disable SMS (Opt-Out)')}
+              </span>
             </label>
           </div>
         </div>
@@ -517,7 +556,11 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
           <div className="bg-amber-50 border border-amber-300 rounded px-3 py-1.5 text-[11px] text-amber-900 flex items-center gap-2">
             <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             <span>
-              <strong>সাজেশন:</strong> "{name.trim()}" নামের সাথে {nameMatchedCustomers.length} জন পুরাতন গ্রাহকের মিল পাওয়া গেছে — নাম অথবা মোবাইল ঘর থেকে বাছাই করতে পারেন।
+              <strong>{tr('সাজেশন:', 'Suggestion:')}</strong>{' '}
+              {tr(
+                `"${name.trim()}" নামের সাথে ${nameMatchedCustomers.length} জন পুরাতন গ্রাহকের মিল পাওয়া গেছে — নাম অথবা মোবাইল ঘর থেকে বাছাই করতে পারেন।`,
+                `${nameMatchedCustomers.length} existing customer(s) match "${name.trim()}" — you can pick from the suggestion list.`
+              )}
             </span>
           </div>
         )}
@@ -547,14 +590,14 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
               className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded font-semibold transition cursor-pointer flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
-              নতুন (New)
+              {tr('নতুন (New)', 'New')}
             </button>
             <button
               onClick={handleSave}
               className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold transition cursor-pointer flex items-center gap-1 shadow-xs"
             >
               <Save className="w-3.5 h-3.5" />
-              সংরক্ষণ (Save)
+              {tr('সংরক্ষণ (Save)', 'Save')}
             </button>
             <button
               onClick={handleDelete}
@@ -562,7 +605,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
               className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white rounded font-semibold transition cursor-pointer flex items-center gap-1"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              মুছুন (Delete)
+              {tr('মুছুন (Delete)', 'Delete')}
             </button>
           </div>
 
@@ -571,25 +614,25 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
               <button
                 onClick={() => {
                   if (selectedCust) onPickCustomer(selectedCust);
-                  else setStatusMsg({ text: 'একজন গ্রাহক বাছুন।', type: 'error' });
+                  else setStatusMsg({ text: tr('একজন গ্রাহক বাছুন।', 'Please select a customer.'), type: 'error' });
                 }}
                 disabled={!selectedCust}
                 className="px-5 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white rounded font-bold transition cursor-pointer shadow-xs text-xs"
               >
-                বাছাই সম্পন্ন (Select)
+                {tr('বাছাই সম্পন্ন (Select)', 'Confirm Select')}
               </button>
             )}
 
             <button
               onClick={() => {
                 if (selectedCust) setShowProductHistory(true);
-                else setStatusMsg({ text: 'প্রথমে একজন গ্রাহক বাছুন।', type: 'error' });
+                else setStatusMsg({ text: tr('প্রথমে একজন গ্রাহক বাছুন।', 'Please select a customer first.'), type: 'error' });
               }}
               disabled={!selectedCust}
               className="px-3 py-1.5 bg-teal-800 hover:bg-teal-700 disabled:opacity-40 text-white rounded font-bold transition cursor-pointer flex items-center gap-1 shadow-xs"
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              কেনা পণ্যের তালিকা (Product List)
+              {tr('কেনা পণ্যের তালিকা (Product List)', 'Purchased Products')}
             </button>
           </div>
         </div>
@@ -604,12 +647,12 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="নাম, মোবাইল, ঠিকানা বা আইডি দিয়ে খুঁজুন..."
+              placeholder={tr('নাম, মোবাইল, ঠিকানা বা আইডি দিয়ে খুঁজুন...', 'Search by name, phone, address, or ID...')}
               className="w-full bg-white border border-slate-300 rounded pl-8 pr-2 py-1.5 text-xs text-slate-800"
             />
           </div>
           <span className="text-xs text-slate-500 font-semibold">
-            মোট গ্রাহক: {filteredCustomers.length} জন
+            {tr(`মোট গ্রাহক: ${filteredCustomers.length} জন`, `Total Customers: ${filteredCustomers.length}`)}
           </span>
         </div>
 
@@ -617,13 +660,13 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
           <table className="w-full min-w-[650px] text-xs text-left border-collapse">
             <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
               <tr>
-                <th className="p-2 text-center w-16">ID</th>
-                <th className="p-2">গ্রাহকের নাম (Name)</th>
-                <th className="p-2">ঠিকানা (Address)</th>
-                <th className="p-2">মোবাইল (Mobile)</th>
-                <th className="p-2">Deal / Contact</th>
-                <th className="p-2 text-right w-28">বর্তমান বাকি (Balance)</th>
-                <th className="p-2 text-center w-12">মুছুন</th>
+                <th className="p-2 text-center w-16">{tr('আইডি', 'ID')}</th>
+                <th className="p-2">{tr('গ্রাহকের নাম', 'Customer Name')}</th>
+                <th className="p-2">{tr('ঠিকানা', 'Address')}</th>
+                <th className="p-2">{tr('মোবাইল', 'Mobile')}</th>
+                <th className="p-2">{tr('ডিল / কন্টাক্ট', 'Deal / Contact')}</th>
+                <th className="p-2 text-right w-28">{tr('বর্তমান বাকি', 'Balance')}</th>
+                <th className="p-2 text-center w-12">{tr('মুছুন', 'Del')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -676,15 +719,22 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                             executeDelete();
                           } else if (onRequireAdminAuth) {
                             onRequireAdminAuth(
-                              `গ্রাহক '${cust.name}' মুছে ফেলা`,
+                              tr(`গ্রাহক '${cust.name}' মুছে ফেলা`, `Delete customer '${cust.name}'`),
                               executeDelete,
-                              `গ্রাহক আইডি: #${cust.id} | মোবাইল: ${cust.phone || '—'}`
+                              tr(
+                                `গ্রাহক আইডি: #${cust.id} | মোবাইল: ${cust.phone || '—'}`,
+                                `Customer ID: #${cust.id} | Phone: ${cust.phone || '—'}`
+                              )
                             );
                           } else {
                             executeDelete();
                           }
                         }}
-                        title={currentUser?.role === 'admin' ? 'সরাসরি গ্রাহক মুছুন (Admin Delete)' : 'এডমিন পারমিশন নিয়ে মুছুন'}
+                        title={
+                          currentUser?.role === 'admin'
+                            ? tr('সরাসরি গ্রাহক মুছুন (Admin Delete)', 'Delete Customer')
+                            : tr('এডমিন পারমিশন নিয়ে মুছুন', 'Delete with Admin Approval')
+                        }
                         className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -696,7 +746,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
               {filteredCustomers.length === 0 && (
                 <tr>
                   <td colSpan={7} className="p-6 text-center text-slate-400">
-                    কোনো গ্রাহক খুঁজে পাওয়া যায়নি
+                    {tr('কোনো গ্রাহক খুঁজে পাওয়া যায়নি', 'No customers found')}
                   </td>
                 </tr>
               )}
@@ -711,7 +761,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
           <div className="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-300">
             <div className="flex items-center justify-between px-4 py-3 bg-teal-800 text-white">
               <h3 className="font-bold text-sm tracking-wide">
-                গ্রাহকের কেনা পণ্যের খতিয়ান (Customer Purchased Products)
+                {tr('গ্রাহকের কেনা পণ্যের খতিয়ান', 'Customer Purchased Products')}
               </h3>
               <button
                 onClick={() => setShowProductHistory(false)}
@@ -723,31 +773,33 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
 
             <div className="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div>
-                <span className="text-slate-500 block">গ্রাহকের নাম:</span>
+                <span className="text-slate-500 block">{tr('গ্রাহকের নাম:', 'Customer Name:')}</span>
                 <span className="font-bold text-slate-900 text-sm">{selectedCust.name}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">Customer ID:</span>
+                <span className="text-slate-500 block">{tr('গ্রাহক আইডি:', 'Customer ID:')}</span>
                 <span className="font-mono font-bold text-slate-800">{selectedCust.id}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">ঠিকানা:</span>
+                <span className="text-slate-500 block">{tr('ঠিকানা:', 'Address:')}</span>
                 <span className="text-slate-700">{selectedCust.address || '—'}</span>
               </div>
               <div>
-                <span className="text-slate-500 block">মোবাইল:</span>
+                <span className="text-slate-500 block">{tr('মোবাইল:', 'Mobile:')}</span>
                 <span className="font-mono text-slate-700">{selectedCust.phone || '—'}</span>
               </div>
             </div>
 
             <div className="p-3 bg-white border-b border-slate-200 flex items-center gap-3">
-              <span className="text-xs font-semibold text-slate-700">পণ্য ফিল্টার:</span>
+              <span className="text-xs font-semibold text-slate-700">
+                {tr('পণ্য ফিল্টার:', 'Filter Product:')}
+              </span>
               <select
                 value={productFilter}
                 onChange={(e) => setProductFilter(e.target.value)}
                 className="bg-white border border-slate-300 rounded px-2 py-1 text-xs text-slate-800 font-medium"
               >
-                <option value="all">(সব পণ্য)</option>
+                <option value="all">{tr('(সব পণ্য)', '(All Products)')}</option>
                 {distinctProductNames.map((pName) => (
                   <option key={pName} value={pName}>
                     {pName}
@@ -761,12 +813,12 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                 <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-300 sticky top-0">
                   <tr>
                     <th className="p-2 text-center w-10">SL</th>
-                    <th className="p-2 text-center w-24">Invoice No</th>
-                    <th className="p-2 w-24">Date</th>
-                    <th className="p-2">Product Name</th>
-                    <th className="p-2 text-right w-24">Sales Qty</th>
-                    <th className="p-2 text-right w-24">Sales Price</th>
-                    <th className="p-2 text-right w-28">Total Price</th>
+                    <th className="p-2 text-center w-24">{tr('বিল নং', 'Invoice No')}</th>
+                    <th className="p-2 w-24">{tr('তারিখ', 'Date')}</th>
+                    <th className="p-2">{tr('পণ্যের নাম', 'Product Name')}</th>
+                    <th className="p-2 text-right w-24">{tr('পরিমাণ', 'Sales Qty')}</th>
+                    <th className="p-2 text-right w-24">{tr('দর', 'Sales Price')}</th>
+                    <th className="p-2 text-right w-28">{tr('মোট টাকা', 'Total Price')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -784,7 +836,7 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
                   {filteredPurchasedItems.length === 0 && (
                     <tr>
                       <td colSpan={7} className="p-6 text-center text-slate-400">
-                        এই গ্রাহকের কোনো পণ্য ক্রয়ের রেকর্ড নেই
+                        {tr('এই গ্রাহকের কোনো পণ্য ক্রয়ের রেকর্ড নেই', 'No purchased items recorded for this customer')}
                       </td>
                     </tr>
                   )}
@@ -793,8 +845,10 @@ export const CustomerView: React.FC<CustomerViewProps> = ({
             </div>
 
             <div className="p-3 bg-slate-100 border-t border-slate-300 flex justify-between items-center text-xs font-mono font-bold text-slate-800">
-              <span>মোট পরিমাণ: {totalPurchasedQty.toFixed(2)}</span>
-              <span className="text-emerald-800 text-sm">মোট টাকা: ৳ {formatMoney(totalPurchasedAmount)}</span>
+              <span>{tr('মোট পরিমাণ:', 'Total Qty:')} {totalPurchasedQty.toFixed(2)}</span>
+              <span className="text-emerald-800 text-sm">
+                {tr('মোট টাকা:', 'Total Amount:')} ৳ {formatMoney(totalPurchasedAmount)}
+              </span>
             </div>
           </div>
         </div>

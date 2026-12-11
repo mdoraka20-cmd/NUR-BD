@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldAlert, KeyRound, Check, X, AlertTriangle } from 'lucide-react';
 import { StorageService } from '../services/storage';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface AdminAuthModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
   onSuccess,
   onCancel,
 }) => {
+  const { tr } = useLanguage();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
@@ -32,7 +34,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!password.trim()) {
-      setError('অনুগ্রহ করে এডমিন পাসওয়ার্ড লিখুন');
+      setError(tr('অনুগ্রহ করে এডমিন পাসওয়ার্ড লিখুন', 'Please enter admin password'));
       return;
     }
 
@@ -40,7 +42,12 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
       setError('');
       onSuccess();
     } else {
-      setError('ভুল এডমিন পাসওয়ার্ড! অনুমতি দেওয়া সম্ভব নয়।');
+      setError(
+        tr(
+          'ভুল এডমিন পাসওয়ার্ড! অনুমতি দেওয়া সম্ভব নয়।',
+          'Incorrect admin password! Action not authorized.'
+        )
+      );
     }
   };
 
@@ -54,11 +61,16 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
               <ShieldAlert className="w-5 h-5 text-amber-200" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-white">এডমিন অনুমতি প্রয়োজন (Admin Permission)</h3>
-              <p className="text-[10px] text-amber-200">ইউজার / স্টাফের জন্য সংরক্ষিত কার্যকলাপ</p>
+              <h3 className="font-bold text-sm text-white">
+                {tr('এডমিন অনুমতি প্রয়োজন', 'Admin Permission Required')}
+              </h3>
+              <p className="text-[10px] text-amber-200">
+                {tr('ইউজার / স্টাফের জন্য সংরক্ষিত কার্যকলাপ', 'Restricted action for staff users')}
+              </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onCancel}
             className="p-1 hover:bg-amber-800 rounded text-amber-200 hover:text-white transition cursor-pointer"
           >
@@ -74,7 +86,10 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
               <div className="font-bold text-xs">{actionTitle}</div>
               {actionDetails && <div className="text-[11px] text-amber-800">{actionDetails}</div>}
               <div className="text-[10px] text-amber-700 pt-1 border-t border-amber-200/60">
-                এই তথ্য ডিলেট বা পরিবর্তন করতে প্রধান এডমিনের অনুমতি ও পাসওয়ার্ড প্রয়োজন।
+                {tr(
+                  'এই তথ্য ডিলেট বা পরিবর্তন করতে প্রধান এডমিনের অনুমতি ও পাসওয়ার্ড প্রয়োজন।',
+                  'Main admin approval and password are required to delete or modify this record.'
+                )}
               </div>
             </div>
           </div>
@@ -82,7 +97,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
           <div className="space-y-1.5">
             <label className="font-bold text-slate-800 flex items-center gap-1.5">
               <KeyRound className="w-3.5 h-3.5 text-amber-700" />
-              এডমিন পাসওয়ার্ড দিন :
+              {tr('এডমিন পাসওয়ার্ড দিন :', 'Enter Admin Password:')}
             </label>
             <input
               type="password"
@@ -92,7 +107,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
                 setPassword(e.target.value);
                 if (error) setError('');
               }}
-              placeholder="এডমিনের পাসওয়ার্ড লিখুন..."
+              placeholder={tr('এডমিনের পাসওয়ার্ড লিখুন...', 'Enter admin password...')}
               className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 text-sm focus:bg-white focus:border-amber-600 focus:ring-1 focus:ring-amber-600 outline-none"
             />
             {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
@@ -105,14 +120,14 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
               onClick={onCancel}
               className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg cursor-pointer transition"
             >
-              বাতিল (Cancel)
+              {tr('বাতিল (Cancel)', 'Cancel')}
             </button>
             <button
               type="submit"
               className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-lg cursor-pointer transition shadow-sm flex items-center gap-1.5"
             >
               <Check className="w-4 h-4" />
-              অনুমোদন ও সম্পাদন করুন
+              {tr('অনুমোদন ও সম্পাদন করুন', 'Approve & Execute')}
             </button>
           </div>
         </form>

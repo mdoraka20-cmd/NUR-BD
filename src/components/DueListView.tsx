@@ -4,6 +4,7 @@ import { StorageService } from '../services/storage';
 import { formatMoney, getTodayLocalDateStr } from '../utils/numberWords';
 import { AlertCircle, Search, Download, Printer, ArrowRight, MessageSquare, CheckSquare, Square, Users } from 'lucide-react';
 import { printHtmlContent } from '../utils/printHelper';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface DueListViewProps {
   customers: Customer[];
@@ -25,6 +26,7 @@ export const DueListView: React.FC<DueListViewProps> = ({
   onNavigateToPayment,
   onOpenSmsComposer,
 }) => {
+  const { tr, lang } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCustIds, setSelectedCustIds] = useState<number[]>([]);
   const canSendSms = currentUser?.role !== 'staff' || permissions?.canSendSms !== false;
@@ -101,7 +103,7 @@ export const DueListView: React.FC<DueListViewProps> = ({
       custId: c.id,
       custName: c.name,
       phone: c.phone || '',
-      invoiceNo: lastInv ? String(lastInv.no) : 'বকেয়া',
+      invoiceNo: lastInv ? String(lastInv.no) : tr('বকেয়া', 'Due'),
       totalAmount: invTotal,
       paidAmount: invPaid,
       dueAmount: c.balance,
@@ -115,7 +117,7 @@ export const DueListView: React.FC<DueListViewProps> = ({
     if (!onOpenSmsComposer) return;
     onOpenSmsComposer({
       triggerType: 'due_reminder',
-      title: `${c.name} — বকেয়া SMS পাঠান`,
+      title: tr(`${c.name} — বকেয়া SMS পাঠান`, `${c.name} — Send Due SMS`),
       recipients: [buildRecipientPayload(c)],
     });
   };
@@ -132,8 +134,8 @@ export const DueListView: React.FC<DueListViewProps> = ({
       triggerType: 'bulk',
       title:
         selectedCustIds.length > 0
-          ? `নির্বাচিত ${targetList.length} জন গ্রাহককে Bulk SMS`
-          : `সকল বাকিদার (${targetList.length} জন) — Bulk SMS`,
+          ? tr(`নির্বাচিত ${targetList.length} জন গ্রাহককে Bulk SMS`, `Bulk SMS to ${targetList.length} Selected Customer(s)`)
+          : tr(`সকল বাকিদার (${targetList.length} জন) — Bulk SMS`, `All Due Customers (${targetList.length}) — Bulk SMS`),
       recipients: targetList.map(buildRecipientPayload),
     });
   };
@@ -171,24 +173,24 @@ export const DueListView: React.FC<DueListViewProps> = ({
 
     const contentHtml = `
       <div style="text-align:center; margin-bottom:14px; border-bottom:2px solid #0f172a; padding-bottom:8px;">
-        <h2 style="font-size:18px; margin:0; font-weight:bold;">বাকির তালিকা (Customer Due List)</h2>
-        <p style="margin:2px 0; color:#64748b; font-size:11px;">তারিখ: ${new Date().toLocaleDateString('bn-BD')} | মোট বাকিদার: ${filtered.length} জন | সর্বমোট পাওনা বাকি: ৳ ${formatMoney(totalDueAmount)}</p>
+        <h2 style="font-size:18px; margin:0; font-weight:bold;">${tr('বাকির তালিকা (Customer Due List)', 'Customer Due List')}</h2>
+        <p style="margin:2px 0; color:#64748b; font-size:11px;">${tr('তারিখ:', 'Date:')} ${new Date().toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US')} | ${tr(`মোট বাকিদার: ${filtered.length} জন`, `Total Due Customers: ${filtered.length}`)} | ${tr('সর্বমোট পাওনা বাকি:', 'Total Outstanding Due:')} ৳ ${formatMoney(totalDueAmount)}</p>
       </div>
       <table style="width:100%; border-collapse:collapse; font-size:11px;">
         <thead>
           <tr style="background:#f1f5f9; border-bottom:2px solid #475569;">
             <th style="border:1px solid #94a3b8; padding:5px;">ID</th>
-            <th style="border:1px solid #94a3b8; padding:5px; text-align:left;">নাম</th>
-            <th style="border:1px solid #94a3b8; padding:5px; text-align:left;">ঠিকানা</th>
-            <th style="border:1px solid #94a3b8; padding:5px; text-align:left;">মোবাইল</th>
-            <th style="border:1px solid #94a3b8; padding:5px; text-align:left;">ডিল</th>
-            <th style="border:1px solid #94a3b8; padding:5px; text-align:right;">মোট বাকি (৳)</th>
+            <th style="border:1px solid #94a3b8; padding:5px; text-align:left;">${tr('নাম', 'Name')}</th>
+            <th style="border:1px solid #94a3b8; padding:5px; text-align:left;">${tr('ঠিকানা', 'Address')}</th>
+            <th style="border:1px solid #94a3b8; padding:5px; text-align:left;">${tr('মোবাইল', 'Mobile')}</th>
+            <th style="border:1px solid #94a3b8; padding:5px; text-align:left;">${tr('ডিল', 'Deal')}</th>
+            <th style="border:1px solid #94a3b8; padding:5px; text-align:right;">${tr('মোট বাকি (৳)', 'Total Due (৳)')}</th>
           </tr>
         </thead>
         <tbody>
           ${rowsHtml}
           <tr style="background:#f8fafc; font-weight:bold; border-top:2px solid #0f172a;">
-            <td colspan="5" style="border:1px solid #94a3b8; padding:6px; text-align:right;">সর্বমোট বাকি =</td>
+            <td colspan="5" style="border:1px solid #94a3b8; padding:6px; text-align:right;">${tr('সর্বমোট বাকি =', 'Total Due =')}</td>
             <td style="border:1px solid #94a3b8; padding:6px; text-align:right; color:#be123c;">৳ ${formatMoney(totalDueAmount)}</td>
           </tr>
         </tbody>
@@ -206,10 +208,13 @@ export const DueListView: React.FC<DueListViewProps> = ({
           <AlertCircle className="w-5 h-5 text-rose-700" />
           <div>
             <h3 className="font-bold text-sm text-slate-800">
-              বাকির তালিকা (Customers Outstanding Due List)
+              {tr('বাকির তালিকা (Customers Outstanding Due List)', 'Customers Outstanding Due List')}
             </h3>
             <p className="text-[11px] text-slate-500 font-medium">
-              যেসব গ্রাহকের কাছে দোকানের পাওনা বাকি রয়েছে — সিঙ্গেল বা বাল্ক তাগাদা SMS পাঠান
+              {tr(
+                'যেসব গ্রাহকের কাছে দোকানের পাওনা বাকি রয়েছে — সিঙ্গেল বা বাল্ক তাগাদা SMS পাঠান',
+                'Customers with outstanding dues — send single or bulk reminder SMS'
+              )}
             </p>
           </div>
         </div>
@@ -224,8 +229,8 @@ export const DueListView: React.FC<DueListViewProps> = ({
             >
               <Users className="w-3.5 h-3.5" />
               {selectedCustIds.length > 0
-                ? `Bulk SMS পাঠান (${selectedCustIds.length} জন নির্বাচিত)`
-                : `সকল গ্রাহককে Bulk SMS (${filtered.length} জন)`}
+                ? tr(`Bulk SMS পাঠান (${selectedCustIds.length} জন নির্বাচিত)`, `Send Bulk SMS (${selectedCustIds.length} Selected)`)
+                : tr(`সকল গ্রাহককে Bulk SMS (${filtered.length} জন)`, `Bulk SMS to All (${filtered.length})`)}
             </button>
           )}
           <button
@@ -233,14 +238,14 @@ export const DueListView: React.FC<DueListViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded font-semibold cursor-pointer transition shadow-xs"
           >
             <Download className="w-3.5 h-3.5" />
-            Export CSV
+            {tr('CSV ডাউনলোড', 'Export CSV')}
           </button>
           <button
             onClick={handlePrint}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-semibold cursor-pointer transition shadow-xs"
           >
             <Printer className="w-3.5 h-3.5" />
-            Print List
+            {tr('তালিকা প্রিন্ট', 'Print List')}
           </button>
         </div>
       </div>
@@ -254,7 +259,7 @@ export const DueListView: React.FC<DueListViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="গ্রাহকের নাম, মোবাইল বা ঠিকানা দিয়ে খুঁজুন..."
+              placeholder={tr('গ্রাহকের নাম, মোবাইল বা ঠিকানা দিয়ে খুঁজুন...', 'Search by customer name, mobile or address...')}
               className="w-full bg-white border border-slate-300 rounded pl-8 pr-2 py-1.5 text-slate-800"
             />
           </div>
@@ -271,7 +276,7 @@ export const DueListView: React.FC<DueListViewProps> = ({
                   ) : (
                     <Square className="w-3.5 h-3.5 text-slate-400" />
                   )}
-                  {allFilteredSelected ? 'সব আনসিলেক্ট' : 'সকল সিলেক্ট'}
+                  {allFilteredSelected ? tr('সব আনসিলেক্ট', 'Deselect All') : tr('সকল সিলেক্ট', 'Select All')}
                 </button>
                 {selectedCustIds.length > 0 && (
                   <button
@@ -279,13 +284,13 @@ export const DueListView: React.FC<DueListViewProps> = ({
                     onClick={() => setSelectedCustIds([])}
                     className="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-semibold cursor-pointer"
                   >
-                    সিলেকশন মুছুন ({selectedCustIds.length})
+                    {tr(`সিলেকশন মুছুন (${selectedCustIds.length})`, `Clear (${selectedCustIds.length})`)}
                   </button>
                 )}
               </>
             )}
             <span className="font-semibold text-rose-700 bg-rose-50 px-2.5 py-1 rounded border border-rose-200">
-              বাকিদার: {filtered.length} জন
+              {tr(`বাকিদার: ${filtered.length} জন`, `Due Customers: ${filtered.length}`)}
             </span>
           </div>
         </div>
@@ -299,7 +304,7 @@ export const DueListView: React.FC<DueListViewProps> = ({
                     <button
                       type="button"
                       onClick={handleToggleSelectAll}
-                      title="সকল সিলেক্ট / আনসিলেক্ট"
+                      title={tr('সকল সিলেক্ট / আনসিলেক্ট', 'Select / Deselect All')}
                       className="cursor-pointer align-middle"
                     >
                       {allFilteredSelected ? (
@@ -310,13 +315,13 @@ export const DueListView: React.FC<DueListViewProps> = ({
                     </button>
                   </th>
                 )}
-                <th className="p-2.5 text-center w-16">ID</th>
-                <th className="p-2.5">গ্রাহকের নাম (Name)</th>
-                <th className="p-2.5">ঠিকানা (Address)</th>
-                <th className="p-2.5">মোবাইল (Mobile)</th>
-                <th className="p-2.5">ডিল / রেফারেন্স</th>
-                <th className="p-2.5 text-right w-32">মোট বাকি (Due ৳)</th>
-                <th className="p-2.5 text-center w-44">অ্যাকশন (SMS / জমা)</th>
+                <th className="p-2.5 text-center w-16">{tr('আইডি', 'ID')}</th>
+                <th className="p-2.5">{tr('গ্রাহকের নাম (Name)', 'Customer Name')}</th>
+                <th className="p-2.5">{tr('ঠিকানা (Address)', 'Address')}</th>
+                <th className="p-2.5">{tr('মোবাইল (Mobile)', 'Mobile')}</th>
+                <th className="p-2.5">{tr('ডিল / রেফারেন্স', 'Deal / Ref')}</th>
+                <th className="p-2.5 text-right w-32">{tr('মোট বাকি (Due ৳)', 'Total Due (৳)')}</th>
+                <th className="p-2.5 text-center w-44">{tr('অ্যাকশন (SMS / জমা)', 'Actions (SMS / Pay)')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -358,7 +363,11 @@ export const DueListView: React.FC<DueListViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSendSingleSms(c)}
-                            title={c.smsOptOut ? 'গ্রাহক Opt-Out করেছেন (প্রিভিউ দেখুন)' : 'সিঙ্গেল বকেয়া SMS পাঠান'}
+                            title={
+                              c.smsOptOut
+                                ? tr('গ্রাহক Opt-Out করেছেন (প্রিভিউ দেখুন)', 'Customer opted out (view preview)')
+                                : tr('সিঙ্গেল বকেয়া SMS পাঠান', 'Send single due reminder SMS')
+                            }
                             className="px-2 py-1 bg-sky-700 hover:bg-sky-600 text-white rounded font-bold transition cursor-pointer shadow-xs inline-flex items-center gap-1 text-[11px]"
                           >
                             <MessageSquare className="w-3 h-3" />
@@ -372,7 +381,7 @@ export const DueListView: React.FC<DueListViewProps> = ({
                           }}
                           className="px-2.5 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold transition cursor-pointer shadow-xs inline-flex items-center gap-1 text-[11px]"
                         >
-                          জমা <ArrowRight className="w-3 h-3" />
+                          {tr('জমা', 'Pay')} <ArrowRight className="w-3 h-3" />
                         </button>
                       </div>
                     </td>
@@ -382,7 +391,7 @@ export const DueListView: React.FC<DueListViewProps> = ({
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={onOpenSmsComposer && canSendSms ? 8 : 7} className="p-8 text-center text-slate-400">
-                    কোনো গ্রাহকের বাকি পাওয়া যায়নি
+                    {tr('কোনো গ্রাহকের বাকি পাওয়া যায়নি', 'No customers with due balance found')}
                   </td>
                 </tr>
               )}
@@ -393,11 +402,13 @@ export const DueListView: React.FC<DueListViewProps> = ({
         {/* Total Summary Row */}
         <div className="p-3 bg-slate-100 border-t border-slate-300 flex flex-wrap justify-between items-center gap-2 text-sm font-bold">
           <span className="text-slate-800">
-            মোট বাকিদার গ্রাহক: {filtered.length} জন
-            {selectedCustIds.length > 0 ? ` (নির্বাচিত: ${selectedCustIds.length} জন)` : ''}
+            {tr(`মোট বাকিদার গ্রাহক: ${filtered.length} জন`, `Total Due Customers: ${filtered.length}`)}
+            {selectedCustIds.length > 0
+              ? tr(` (নির্বাচিত: ${selectedCustIds.length} জন)`, ` (Selected: ${selectedCustIds.length})`)
+              : ''}
           </span>
           <span className="text-rose-800 font-mono text-base">
-            সর্বমোট পাওনা বাকি: ৳ {formatMoney(totalDueAmount)}
+            {tr('সর্বমোট পাওনা বাকি:', 'Total Receivable Due:')} ৳ {formatMoney(totalDueAmount)}
           </span>
         </div>
       </div>

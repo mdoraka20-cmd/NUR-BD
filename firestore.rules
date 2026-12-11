@@ -86,7 +86,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'no', 'date', 'custId', 'custName', 'address', 'phone', 'deal',
           'comment', 'labor', 'discount', 'prevDue', 'cash', 'bank', 'bkash',
-          'deliveryStatus', 'items'
+          'deliveryStatus', 'preparedBy', 'items'
         ]) &&
         data.no is number &&
         data.custId is number &&
@@ -103,12 +103,13 @@ service cloud.firestore {
         (!('bank' in data) || data.bank == null || data.bank is number) &&
         (!('bkash' in data) || data.bkash == null || data.bkash is number) &&
         (!('deliveryStatus' in data) || data.deliveryStatus == null || data.deliveryStatus in ['pending', 'partial', 'delivered']) &&
+        (!('preparedBy' in data) || data.preparedBy == null || isStr(data.preparedBy, 150)) &&
         (!('items' in data) || (data.items is list && data.items.size() <= 500));
     }
 
     function isValidPayment(data) {
       return data.keys().hasAll(['id', 'custId', 'amount']) &&
-        data.keys().hasOnly(['id', 'date', 'custId', 'custName', 'amount', 'discount', 'remark', 'method']) &&
+        data.keys().hasOnly(['id', 'date', 'custId', 'custName', 'amount', 'discount', 'remark', 'method', 'preparedBy']) &&
         data.id is number &&
         data.custId is number &&
         data.amount is number &&
@@ -116,7 +117,8 @@ service cloud.firestore {
         (!('custName' in data) || data.custName == null || isStr(data.custName, 200)) &&
         (!('discount' in data) || data.discount == null || data.discount is number) &&
         (!('remark' in data) || data.remark == null || isStr(data.remark, 500)) &&
-        (!('method' in data) || data.method == null || isStr(data.method, 100));
+        (!('method' in data) || data.method == null || isStr(data.method, 100)) &&
+        (!('preparedBy' in data) || data.preparedBy == null || isStr(data.preparedBy, 150));
     }
 
     function isValidTxn(data) {

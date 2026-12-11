@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShopConfig } from '../types';
 import { Settings, Save, Upload, Check, Image as ImageIcon } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface SettingsViewProps {
   shop: ShopConfig;
@@ -8,6 +9,7 @@ interface SettingsViewProps {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) => {
+  const { tr } = useLanguage();
   const [name, setName] = useState(shop.name);
   const [address, setAddress] = useState(shop.address);
   const [phones, setPhones] = useState(shop.phones);
@@ -56,66 +58,80 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
           <div className="flex items-center gap-2">
             <Settings className="w-5 h-5 text-emerald-700" />
             <h3 className="font-bold text-sm text-slate-800">
-              দোকানের তথ্য ও লোগো সেটিং (Shop Profile & Logo)
+              {tr('দোকানের তথ্য ও লোগো সেটিং (Shop Profile & Logo)', 'Shop Profile & Logo Settings')}
             </h3>
           </div>
           {savedSuccess && (
             <span className="text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-300 font-semibold flex items-center gap-1">
-              <Check className="w-3.5 h-3.5" /> সংরক্ষিত হয়েছে!
+              <Check className="w-3.5 h-3.5" /> {tr('সংরক্ষিত হয়েছে!', 'Saved!')}
             </span>
           )}
         </div>
 
         <div className="space-y-3">
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">দোকানের নাম (Shop Name) : *</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('দোকানের নাম (Shop Name) : *', 'Shop Name: *')}
+            </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Demo Tiles and Fittings"
+              placeholder={tr('e.g. Demo Tiles and Fittings', 'e.g. Demo Tiles and Fittings')}
               className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 font-bold text-slate-900 text-sm focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">ঠিকানা (Address) :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('ঠিকানা (Address) :', 'Address:')}
+            </label>
             <input
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="দোকানের পূর্ণ ঠিকানা"
+              placeholder={tr('দোকানের পূর্ণ ঠিকানা', 'Full shop address')}
               className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
 
           <div>
-            <label className="block text-slate-700 font-semibold mb-1">মোবাইল নাম্বারসমূহ (Mobile Numbers) :</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              {tr('মোবাইল নাম্বারসমূহ (Mobile Numbers) :', 'Mobile Numbers:')}
+            </label>
             <input
               type="text"
               value={phones}
               onChange={(e) => setPhones(e.target.value)}
-              placeholder="০১৭১২-৩৪৫৬৭৮, ০১৮১২-৩৪৫৬৭৮"
+              placeholder={tr('০১৭১২-৩৪৫৬৭৮, ০১৮১২-৩৪৫৬৭৮', '01712-345678, 01812-345678')}
               className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 font-mono text-slate-900 focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
 
           <div>
             <label className="block text-slate-700 font-semibold mb-1">
-              বিশেষ দ্রষ্টব্য (Invoice ও Challan-এর নিচে মুদ্রিত শর্তাবলী) :
+              {tr(
+                'বিশেষ দ্রষ্টব্য (Invoice ও Challan-এর নিচে মুদ্রিত শর্তাবলী) :',
+                'Special Note (Terms printed below Invoice & Challan):'
+              )}
             </label>
             <textarea
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="ভেজা, সিমেন্ট লাগানো ও অতিরিক্ত সময়ের টাইলস সংক্রান্ত শর্তাবলী..."
+              placeholder={tr(
+                'ভেজা, সিমেন্ট লাগানো ও অতিরিক্ত সময়ের টাইলস সংক্রান্ত শর্তাবলী...',
+                'Terms & conditions for wet, cemented or returnable tiles...'
+              )}
               className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 resize-none font-medium leading-relaxed focus:border-emerald-600 focus:outline-hidden"
             />
           </div>
 
           {/* Logo upload */}
           <div className="pt-2 border-t border-slate-200">
-            <label className="block text-slate-700 font-semibold mb-2">দোকানের লোগো (Logo Image) :</label>
+            <label className="block text-slate-700 font-semibold mb-2">
+              {tr('দোকানের লোগো (Logo Image) :', 'Shop Logo Image:')}
+            </label>
             <div className="flex items-center gap-4">
               {logoUrl ? (
                 <div className="relative border border-slate-300 rounded p-1 bg-slate-50 w-20 h-20 flex items-center justify-center">
@@ -131,17 +147,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
               ) : (
                 <div className="border border-dashed border-slate-300 rounded w-20 h-20 flex flex-col items-center justify-center text-slate-400 bg-slate-50">
                   <ImageIcon className="w-6 h-6" />
-                  <span className="text-[10px] mt-1">No logo</span>
+                  <span className="text-[10px] mt-1">{tr('লোগো নেই', 'No logo')}</span>
                 </div>
               )}
 
               <div>
                 <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded font-semibold cursor-pointer transition shadow-xs text-xs">
                   <Upload className="w-3.5 h-3.5" />
-                  লোগো ছবি বাছুন (Upload Logo)
+                  {tr('লোগো ছবি বাছুন (Upload Logo)', 'Upload Logo Image')}
                   <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
                 </label>
-                <p className="text-[10px] text-slate-500 mt-1">PNG, JPG বা WebP ফরম্যাট সমর্থন করে।</p>
+                <p className="text-[10px] text-slate-500 mt-1">
+                  {tr('PNG, JPG বা WebP ফরম্যাট সমর্থন করে।', 'Supports PNG, JPG or WebP formats.')}
+                </p>
               </div>
             </div>
           </div>
@@ -154,7 +172,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ shop, onSaveShop }) 
             className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded cursor-pointer transition shadow-xs flex items-center gap-2 text-xs"
           >
             <Save className="w-4 h-4" />
-            সেটিং সংরক্ষণ করুন (Save Settings)
+            {tr('সেটিং সংরক্ষণ করুন (Save Settings)', 'Save Settings')}
           </button>
         </div>
       </div>

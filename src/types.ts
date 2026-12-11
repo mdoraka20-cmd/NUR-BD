@@ -119,6 +119,7 @@ export interface Invoice {
   bank: number;
   bkash: number;
   deliveryStatus?: 'pending' | 'partial' | 'delivered';
+  preparedBy?: string;
   items: Item[];
 }
 
@@ -131,6 +132,7 @@ export interface Payment {
   discount?: number;
   remark: string;
   method: string;
+  preparedBy?: string;
 }
 
 export interface Txn {

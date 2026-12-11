@@ -4,6 +4,7 @@ import { StorageService, defaultStaffPermissions, defaultContactsInfo } from '..
 import { FirestoreSyncService } from '../services/firestoreSync';
 import { AdminSmsApiPanel } from './AdminSmsApiPanel';
 import { getTodayLocalDateStr, getNowLocalDateTimeStr } from '../utils/numberWords';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   ShieldCheck,
   Users,
@@ -81,6 +82,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   onDeleteDeliveryChallan,
   onDataChanged,
 }) => {
+  const { lang, tr } = useLanguage();
+  const locale = lang === 'en' ? 'en-US' : 'bn-BD';
   const [activeSubTab, setActiveSubTab] = useState<'users' | 'deals' | 'permissions' | 'shop_print' | 'sms_api' | 'notice' | 'contacts' | 'data_control'>('users');
 
   // Users State (always synchronized with live Firestore updates)
@@ -174,7 +177,6 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   const [shopPhonesInput, setShopPhonesInput] = useState(initialShop.phones);
   const [shopWebInput, setShopWebInput] = useState(initialShop.web);
   const [shopNoteInput, setShopNoteInput] = useState(initialShop.note);
-  const [shopPreparedByInput, setShopPreparedByInput] = useState(initialShop.preparedBy);
   const [shopStartInvInput, setShopStartInvInput] = useState(initialShop.startInvoiceNo);
   const [shopFooterInput, setShopFooterInput] = useState(initialShop.footerText);
   const [shopLogoInput, setShopLogoInput] = useState(initialShop.logoUrl || '');
@@ -230,7 +232,6 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       setShopPhonesInput(shop.phones);
       setShopWebInput(shop.web);
       setShopNoteInput(shop.note);
-      setShopPreparedByInput(shop.preparedBy);
       setShopStartInvInput(shop.startInvoiceNo);
       setShopFooterInput(shop.footerText);
       setShopLogoInput(shop.logoUrl || '');
@@ -256,7 +257,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       phones: shopPhonesInput.trim(),
       web: shopWebInput.trim(),
       note: shopNoteInput.trim(),
-      preparedBy: shopPreparedByInput.trim(),
+      preparedBy: shop?.preparedBy ?? currentUser.name,
       startInvoiceNo: shopStartInvInput.trim(),
       footerText: shopFooterInput.trim(),
       logoUrl: shopLogoInput,
@@ -267,7 +268,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       StorageService.saveShop(updatedShop);
       FirestoreSyncService.syncShop(updatedShop).catch(console.error);
     }
-    setShopSaveStatusMsg('✅ শপ ও প্রিন্টের সকল এডমিন সেটিংস সফলভাবে সংরক্ষিত ও সিঙ্ক হয়েছে!');
+    setShopSaveStatusMsg(
+      tr(
+        '✅ শপ ও প্রিন্টের সকল এডমিন সেটিংস সফলভাবে সংরক্ষিত ও সিঙ্ক হয়েছে!',
+        '✅ All admin shop & print settings saved and synced successfully!'
+      )
+    );
     setTimeout(() => setShopSaveStatusMsg(''), 4000);
   };
 
@@ -277,7 +283,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       companyName: contactCompany.trim() || defaultContactsInfo.companyName,
       phones: contactPhones.trim() || defaultContactsInfo.phones,
       serviceMessage: contactMessage.trim(),
-      updatedAt: new Date().toLocaleString('bn-BD'),
+      updatedAt: new Date().toLocaleString(locale),
       updatedBy: currentUser.name,
     };
     StorageService.saveContactsInfo(payload);
@@ -286,7 +292,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     } else {
       FirestoreSyncService.syncContactsInfo(payload).catch(console.error);
     }
-    setContactStatusMsg('✅ Contacts তথ্য ও সার্ভিস মেসেজ সংরক্ষিত হয়ে ড্যাশবোর্ডে সব ইউজারের জন্য আপডেট হয়েছে!');
+    setContactStatusMsg(
+      tr(
+        '✅ Contacts তথ্য ও সার্ভিস মেসেজ সংরক্ষিত হয়ে ড্যাশবোর্ডে সব ইউজারের জন্য আপডেট হয়েছে!',
+        '✅ Contacts info & service message saved and updated on Dashboard for all users!'
+      )
+    );
     setTimeout(() => setContactStatusMsg(''), 4000);
   };
 
@@ -294,7 +305,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     const payload: NoticeBanner = {
       enabled: nextEnabled,
       message: nextMsg.trim(),
-      updatedAt: new Date().toLocaleString('bn-BD'),
+      updatedAt: new Date().toLocaleString(locale),
       updatedBy: currentUser.name,
     };
     StorageService.saveNotice(payload);
@@ -310,7 +321,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   const handleToggleNoticeEnabled = () => {
     const nextEnabled = !noticeEnabled;
     if (nextEnabled && !noticeMessage.trim()) {
-      setNoticeStatusMsg('❌ আগে নোটিশের মেসেজ লিখুন, তারপর চালু (ON) করুন।');
+      setNoticeStatusMsg(
+        tr(
+          '❌ আগে নোটিশের মেসেজ লিখুন, তারপর চালু (ON) করুন।',
+          '❌ Please enter a notice message first before turning ON.'
+        )
+      );
       setTimeout(() => setNoticeStatusMsg(''), 4000);
       return;
     }
@@ -319,15 +335,26 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       nextEnabled,
       noticeMessage,
       nextEnabled
-        ? '✅ নোটিশ লাইন চালু (ON) করা হয়েছে — সব ইউজারের টাইমলাইনে এখন দেখা যাচ্ছে!'
-        : 'নোটিশ লাইন বন্ধ (OFF) করা হয়েছে — সব ইউজারের টাইমলাইন থেকে হাইড হয়েছে।'
+        ? tr(
+            '✅ নোটিশ লাইন চালু (ON) করা হয়েছে — সব ইউজারের টাইমলাইনে এখন দেখা যাচ্ছে!',
+            '✅ Notice ticker turned ON — now visible to all users!'
+          )
+        : tr(
+            'নোটিশ লাইন বন্ধ (OFF) করা হয়েছে — সব ইউজারের টাইমলাইন থেকে হাইড হয়েছে।',
+            'Notice ticker turned OFF — hidden from all users.'
+          )
     );
   };
 
   const handleSaveNoticeMessage = (e: React.FormEvent) => {
     e.preventDefault();
     if (noticeEnabled && !noticeMessage.trim()) {
-      setNoticeStatusMsg('❌ নোটিশ চালু অবস্থায় মেসেজ খালি রাখা যাবে না।');
+      setNoticeStatusMsg(
+        tr(
+          '❌ নোটিশ চালু অবস্থায় মেসেজ খালি রাখা যাবে না।',
+          '❌ Notice message cannot be empty while active.'
+        )
+      );
       setTimeout(() => setNoticeStatusMsg(''), 4000);
       return;
     }
@@ -335,8 +362,14 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       noticeEnabled,
       noticeMessage,
       noticeEnabled
-        ? '✅ নোটিশ মেসেজ আপডেট হয়ে সব ইউজারের টাইমলাইনে পাঠানো হয়েছে!'
-        : '✅ নোটিশ মেসেজ সংরক্ষিত হয়েছে (বর্তমানে OFF আছে — দেখাতে চাইলে ON বাটনে চাপুন)।'
+        ? tr(
+            '✅ নোটিশ মেসেজ আপডেট হয়ে সব ইউজারের টাইমলাইনে পাঠানো হয়েছে!',
+            '✅ Notice message updated and broadcast to all users!'
+          )
+        : tr(
+            '✅ নোটিশ মেসেজ সংরক্ষিত হয়েছে (বর্তমানে OFF আছে — দেখাতে চাইলে ON বাটনে চাপুন)।',
+            '✅ Notice message saved (currently OFF — click ON to display).'
+          )
     );
   };
 
@@ -350,7 +383,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   const handleSavePerms = () => {
     StorageService.saveStaffPermissions(staffPerms);
     FirestoreSyncService.syncMetadataLists(undefined, undefined, staffPerms).catch(console.error);
-    setPermsStatusMsg('স্টাফ পারমিশন ও নিয়ন্ত্রণ সফলভাবে সংরক্ষিত হয়েছে!');
+    setPermsStatusMsg(
+      tr(
+        'স্টাফ পারমিশন ও নিয়ন্ত্রণ সফলভাবে সংরক্ষিত হয়েছে!',
+        'Staff permissions and controls saved successfully!'
+      )
+    );
     onDataChanged();
     setTimeout(() => setPermsStatusMsg(''), 4000);
   };
@@ -359,7 +397,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     setStaffPerms(defaultStaffPermissions);
     StorageService.saveStaffPermissions(defaultStaffPermissions);
     FirestoreSyncService.syncMetadataLists(undefined, undefined, defaultStaffPermissions).catch(console.error);
-    setPermsStatusMsg('স্টাফ পারমিশন ডিফল্ট মানে রিসেট করা হয়েছে!');
+    setPermsStatusMsg(
+      tr(
+        'স্টাফ পারমিশন ডিফল্ট মানে রিসেট করা হয়েছে!',
+        'Staff permissions reset to defaults!'
+      )
+    );
     onDataChanged();
     setTimeout(() => setPermsStatusMsg(''), 4000);
   };
@@ -370,7 +413,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     setUserStatusMsg('');
 
     if (!userLogin.trim() || !userName.trim() || !userPassword.trim()) {
-      setUserStatusMsg('❌ সকল প্রয়োজনীয় তথ্য পূরণ করুন।');
+      setUserStatusMsg(tr('❌ সকল প্রয়োজনীয় তথ্য পূরণ করুন।', '❌ Please fill in all required fields.'));
       setTimeout(() => setUserStatusMsg(''), 3500);
       return;
     }
@@ -393,11 +436,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       setUsers(updated);
       StorageService.saveUsers(updated);
       FirestoreSyncService.syncSaveUsers(updated).catch(console.error);
-      setUserStatusMsg('ব্যবহারকারী সফলভাবে আপডেট হয়েছে!');
+      setUserStatusMsg(tr('ব্যবহারকারী সফলভাবে আপডেট হয়েছে!', 'User updated successfully!'));
     } else {
       // Check duplicate username
       if (users.some((u) => u.username.toLowerCase() === userLogin.trim().toLowerCase())) {
-        setUserStatusMsg('❌ এই ইউজারনেমটি ইতিমধ্যে বিদ্যমান। ভিন্ন ইউজারনেম নির্বাচন করুন।');
+        setUserStatusMsg(
+          tr(
+            '❌ এই ইউজারনেমটি ইতিমধ্যে বিদ্যমান। ভিন্ন ইউজারনেম নির্বাচন করুন।',
+            '❌ This username already exists. Please choose another username.'
+          )
+        );
         setTimeout(() => setUserStatusMsg(''), 3500);
         return;
       }
@@ -414,7 +462,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       setUsers(updated);
       StorageService.saveUsers(updated);
       FirestoreSyncService.syncSaveUsers(updated).catch(console.error);
-      setUserStatusMsg('নতুন ব্যবহারকারী তৈরি হয়েছে!');
+      setUserStatusMsg(tr('নতুন ব্যবহারকারী তৈরি হয়েছে!', 'New user created!'));
     }
 
     handleResetUserForm();
@@ -433,13 +481,23 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
 
   const handleDeleteUser = (u: AppUser) => {
     if (u.id === currentUser.id) {
-      setUserStatusMsg('❌ আপনি বর্তমানে এই ইউজার হিসেবে লগিন আছেন, এটি ডিলিট করা সম্ভব নয়।');
+      setUserStatusMsg(
+        tr(
+          '❌ আপনি বর্তমানে এই ইউজার হিসেবে লগিন আছেন, এটি ডিলিট করা সম্ভব নয়।',
+          '❌ You are currently logged in as this user and cannot delete it.'
+        )
+      );
       setTimeout(() => setUserStatusMsg(''), 4000);
       return;
     }
     const adminCount = users.filter((x) => x.role === 'admin').length;
     if (u.role === 'admin' && adminCount <= 1) {
-      setUserStatusMsg('❌ সিস্টেমে কমপক্ষে একজন এডমিন থাকতে হবে।');
+      setUserStatusMsg(
+        tr(
+          '❌ সিস্টেমে কমপক্ষে একজন এডমিন থাকতে হবে।',
+          '❌ The system must have at least one Admin user.'
+        )
+      );
       setTimeout(() => setUserStatusMsg(''), 4000);
       return;
     }
@@ -447,7 +505,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     setUsers(updated);
     StorageService.saveUsers(updated);
     FirestoreSyncService.syncDeleteUser(u.id).catch(console.error);
-    setUserStatusMsg(`সফলভাবে ব্যবহারকারী "${u.name}" মুছে ফেলা হয়েছে!`);
+    setUserStatusMsg(
+      tr(
+        `সফলভাবে ব্যবহারকারী "${u.name}" মুছে ফেলা হয়েছে!`,
+        `Successfully deleted user "${u.name}"!`
+      )
+    );
     onDataChanged();
     setTimeout(() => setUserStatusMsg(''), 3000);
   };
@@ -467,7 +530,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     setDealStatusMsg('');
 
     if (!dealName.trim()) {
-      setDealStatusMsg('❌ ডিলের নাম দিন।');
+      setDealStatusMsg(tr('❌ ডিলের নাম দিন।', '❌ Please enter a deal name.'));
       setTimeout(() => setDealStatusMsg(''), 3500);
       return;
     }
@@ -488,13 +551,18 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       setDealers(updated);
       StorageService.saveDealers(updated);
       FirestoreSyncService.syncSaveDealers(updated).catch(console.error);
-      setDealStatusMsg('ডিল তথ্য আপডেট হয়েছে!');
+      setDealStatusMsg(tr('ডিল তথ্য আপডেট হয়েছে!', 'Deal info updated!'));
     } else {
       const existing = dealers.find(
         (d) => d.name.toLowerCase() === dealName.trim().toLowerCase()
       );
       if (existing) {
-        setDealStatusMsg('❌ এই নামের ডিল তালিকায় ইতিমধ্যে সংরক্ষিত আছে!');
+        setDealStatusMsg(
+          tr(
+            '❌ এই নামের ডিল তালিকায় ইতিমধ্যে সংরক্ষিত আছে!',
+            '❌ A deal with this name already exists!'
+          )
+        );
         setTimeout(() => setDealStatusMsg(''), 3500);
         return;
       }
@@ -510,7 +578,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       setDealers(updated);
       StorageService.saveDealers(updated);
       FirestoreSyncService.syncSaveDealers(updated).catch(console.error);
-      setDealStatusMsg('নতুন ডিল সংরক্ষিত হয়েছে!');
+      setDealStatusMsg(tr('নতুন ডিল সংরক্ষিত হয়েছে!', 'New deal saved!'));
     }
 
     handleResetDealForm();
@@ -531,7 +599,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     setDealers(updated);
     StorageService.saveDealers(updated);
     FirestoreSyncService.syncDeleteDealer(d.id).catch(console.error);
-    setDealStatusMsg(`সফলভাবে ডিল "${d.name}" মুছে ফেলা হয়েছে!`);
+    setDealStatusMsg(
+      tr(
+        `সফলভাবে ডিল "${d.name}" মুছে ফেলা হয়েছে!`,
+        `Successfully deleted deal "${d.name}"!`
+      )
+    );
     onDataChanged();
     setTimeout(() => setDealStatusMsg(''), 3000);
   };
@@ -580,7 +653,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     if (changedInvs.length > 0) {
       FirestoreSyncService.syncSaveInvoices(changedInvs).catch(console.error);
     }
-    setDealStatusMsg(`সফলভাবে ${changedInvs.length} টি চালানে এবং মাস্টার তালিকায় "${oldName}" পরিবর্তন করে "${newName}" করা হয়েছে!`);
+    setDealStatusMsg(
+      tr(
+        `সফলভাবে ${changedInvs.length} টি চালানে এবং মাস্টার তালিকায় "${oldName}" পরিবর্তন করে "${newName}" করা হয়েছে!`,
+        `Successfully renamed "${oldName}" to "${newName}" in ${changedInvs.length} invoices and the master list!`
+      )
+    );
     setRenameModalOpen(false);
     setTargetDealForRename(null);
     onDataChanged();
@@ -602,14 +680,19 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
             <Lock className="w-7 h-7" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-800">অ্যাক্সেস সংরক্ষিত (Admin Only Access)</h2>
+            <h2 className="text-base font-bold text-slate-800">
+              {tr('অ্যাক্সেস সংরক্ষিত (Admin Only Access)', 'Restricted Access (Admin Only)')}
+            </h2>
             <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-              এই কন্ট্রোল প্যানেলটি শুধুমাত্র অ্যাডমিন (Admin) ব্যবহারকারীর জন্য সংরক্ষিত। আপনি বর্তমানে <strong>"{currentUser.name}"</strong> (ভূমিকা: {currentUser.role}) হিসেবে যুক্ত আছেন। স্টাফদের জন্য এডমিন কন্ট্রোল অপশন সম্পূর্ণ বন্ধ রাখা হয়েছে।
+              {tr(
+                `এই কন্ট্রোল প্যানেলটি শুধুমাত্র অ্যাডমিন (Admin) ব্যবহারকারীর জন্য সংরক্ষিত। আপনি বর্তমানে "${currentUser.name}" (ভূমিকা: ${currentUser.role}) হিসেবে যুক্ত আছেন। স্টাফদের জন্য এডমিন কন্ট্রোল অপশন সম্পূর্ণ বন্ধ রাখা হয়েছে।`,
+                `This control panel is reserved strictly for Admin users. You are currently signed in as "${currentUser.name}" (Role: ${currentUser.role}). Admin controls are disabled for staff.`
+              )}
             </p>
           </div>
           <div className="pt-2">
             <span className="inline-block px-3 py-1 bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-semibold rounded-lg">
-              এডমিনের সাথে যোগাযোগ করে পারমিশন আপডেট করুন
+              {tr('এডমিনের সাথে যোগাযোগ করে পারমিশন আপডেট করুন', 'Contact your Admin to update permissions')}
             </span>
           </div>
         </div>
@@ -630,7 +713,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setDataStatusMsg('সম্পূর্ণ ডাটাবেস ব্যাকআপ ফাইল ডাউনলোড সম্পন্ন হয়েছে!');
+    setDataStatusMsg(tr('সম্পূর্ণ ডাটাবেস ব্যাকআপ ফাইল ডাউনলোড সম্পন্ন হয়েছে!', 'Full database backup downloaded successfully!'));
     setTimeout(() => setDataStatusMsg(''), 4000);
   };
 
@@ -648,13 +731,18 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
         const ok = await FirestoreSyncService.syncFullRestoreFromJSON(reader.result as string);
         if (ok) {
           onDataChanged();
-          setDataStatusMsg('ডাটা সফলভাবে রিস্টোর ও ক্লাউডে সিঙ্ক হয়েছে! সকল ইউজার নতুন ডাটা দেখতে পাবে।');
+          setDataStatusMsg(
+            tr(
+              'ডাটা সফলভাবে রিস্টোর ও ক্লাউডে সিঙ্ক হয়েছে! সকল ইউজার নতুন ডাটা দেখতে পাবে।',
+              'Data restored and synced to cloud! All users will see the updated records.'
+            )
+          );
           setTimeout(() => setDataStatusMsg(''), 5000);
         } else {
-          setDataErrorMsg('ভুল ব্যাকআপ ফাইল। সঠিক JSON ব্যাকআপ ফাইল নির্বাচন করুন।');
+          setDataErrorMsg(tr('ভুল ব্যাকআপ ফাইল। সঠিক JSON ব্যাকআপ ফাইল নির্বাচন করুন।', 'Invalid backup file. Please choose a valid JSON backup file.'));
         }
       } catch {
-        setDataErrorMsg('ফাইল রিস্টোর করতে সমস্যা হয়েছে। পুনরায় চেষ্টা করুন।');
+        setDataErrorMsg(tr('ফাইল রিস্টোর করতে সমস্যা হয়েছে। পুনরায় চেষ্টা করুন।', 'Failed to restore backup file. Please try again.'));
       } finally {
         setIsDataBusy(false);
       }
@@ -693,22 +781,37 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     setDataErrorMsg('');
     setDataStatusMsg('');
     try {
-      let successMsg = 'নির্বাচিত ডাটা সফলভাবে স্থায়ীভাবে মুছে ফেলা হয়েছে এবং ক্লাউডে সিঙ্ক হয়েছে।';
+      let successMsg = tr(
+        'নির্বাচিত ডাটা সফলভাবে স্থায়ীভাবে মুছে ফেলা হয়েছে এবং ক্লাউডে সিঙ্ক হয়েছে।',
+        'Selected data permanently deleted and synced to cloud.'
+      );
       if (action.kind === 'collections') {
         await FirestoreSyncService.syncClearCollections(action.targets);
         setSelectedDeleteTargets((prev) => prev.filter((k) => !action.targets.includes(k)));
       } else if (action.kind === 'daily_range') {
         await FirestoreSyncService.syncClearDailyTransactionsByRange(action.fromDate, action.toDate);
-        successMsg = `ডেইলি ট্রাঞ্জেকশান রিপোর্ট (${action.fromDate} থেকে ${action.toDate}) সফলভাবে ডিলেট ও রিসেট করা হয়েছে।`;
+        successMsg = tr(
+          `ডেইলি ট্রাঞ্জেকশান রিপোর্ট (${action.fromDate} থেকে ${action.toDate}) সফলভাবে ডিলেট ও রিসেট করা হয়েছে।`,
+          `Daily transaction report (${action.fromDate} to ${action.toDate}) deleted and reset.`
+        );
       } else if (action.kind === 'collection_range') {
         await FirestoreSyncService.syncClearCollectionByDateRange(action.target, action.fromDate, action.toDate);
-        successMsg = `নির্বাচিত তারিখের (${action.fromDate} থেকে ${action.toDate}) রিপোর্ট ডাটা সফলভাবে ডিলেট ও ক্লাউডে সিঙ্ক হয়েছে।`;
+        successMsg = tr(
+          `নির্বাচিত তারিখের (${action.fromDate} থেকে ${action.toDate}) রিপোর্ট ডাটা সফলভাবে ডিলেট ও ক্লাউডে সিঙ্ক হয়েছে।`,
+          `Report data for ${action.fromDate} to ${action.toDate} deleted and synced to cloud.`
+        );
       } else if (action.kind === 'reset_stock_zero') {
         await FirestoreSyncService.syncResetAllProductStockToZero();
-        successMsg = 'সকল পণ্যের বর্তমান স্টক (Box/Piece/Sft) ০ হিসেবে রিসেট করা হয়েছে (পণ্য তালিকা অক্ষুণ্ণ আছে)।';
+        successMsg = tr(
+          'সকল পণ্যের বর্তমান স্টক (Box/Piece/Sft) ০ হিসেবে রিসেট করা হয়েছে (পণ্য তালিকা অক্ষুণ্ণ আছে)।',
+          'All product stock (Box/Piece/Sft) reset to 0 (product catalog preserved).'
+        );
       } else if (action.kind === 'reset_customer_opendue') {
         await FirestoreSyncService.syncResetAllCustomerOpenDueToZero();
-        successMsg = 'সকল গ্রাহকের পূর্বের বাকি (Opening Due) ০ হিসেবে রিসেট করা হয়েছে।';
+        successMsg = tr(
+          'সকল গ্রাহকের পূর্বের বাকি (Opening Due) ০ হিসেবে রিসেট করা হয়েছে।',
+          'All customer opening dues reset to 0.'
+        );
       }
       onDataChanged();
       setDeleteConfirmModal({
@@ -721,7 +824,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       setDataStatusMsg(successMsg);
       setTimeout(() => setDataStatusMsg(''), 5500);
     } catch {
-      setDataErrorMsg('ডাটা ডিলিট/রিসেট করতে সমস্যা হয়েছে। পুনরায় চেষ্টা করুন।');
+      setDataErrorMsg(tr('ডাটা ডিলিট/রিসেট করতে সমস্যা হয়েছে। পুনরায় চেষ্টা করুন।', 'Error deleting/resetting data. Please try again.'));
     } finally {
       setIsDataBusy(false);
     }
@@ -739,7 +842,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
     }
     setPendingChallanDeleteTarget(null);
     onDataChanged();
-    setDataStatusMsg(`পেন্ডিং চালান #${inv.no} (${inv.custName}) সফলভাবে মুছে ফেলা হয়েছে এবং ক্লাউডে সিঙ্ক হয়েছে।`);
+    setDataStatusMsg(
+      tr(
+        `পেন্ডিং চালান #${inv.no} (${inv.custName}) সফলভাবে মুছে ফেলা হয়েছে এবং ক্লাউডে সিঙ্ক হয়েছে।`,
+        `Pending challan #${inv.no} (${inv.custName}) deleted and synced to cloud.`
+      )
+    );
     setTimeout(() => setDataStatusMsg(''), 5000);
   };
 
@@ -752,7 +860,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
       onDataChanged();
     }
     setDeliveryHistoryDeleteTarget(null);
-    setDataStatusMsg(`ডেলিভারি চালান ${ch.challanNo} (${ch.custName}) ইতিহাস থেকে মুছে ফেলা হয়েছে এবং স্টক ও ক্লাউড ডাটাবেস আপডেট হয়েছে।`);
+    setDataStatusMsg(
+      tr(
+        `ডেলিভারি চালান ${ch.challanNo} (${ch.custName}) ইতিহাস থেকে মুছে ফেলা হয়েছে এবং স্টক ও ক্লাউড ডাটাবেস আপডেট হয়েছে।`,
+        `Delivery challan ${ch.challanNo} (${ch.custName}) deleted from history; stock and cloud database updated.`
+      )
+    );
     setTimeout(() => setDataStatusMsg(''), 5000);
   };
 
@@ -838,15 +951,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
   };
 
   const deleteCatalogOptions: Array<{ key: string; label: string; count: number; desc: string }> = [
-    { key: 'invoices', label: 'বিক্রয় চালান / মেমু (Invoices)', count: invoices.length, desc: 'সকল বিক্রয়ের বিল ও মেমু' },
-    { key: 'payments', label: 'টাকা জমার রশিদ (Pay Receipts)', count: allPaymentsList.length, desc: 'সকল ক্রেতার জমা রশিদ' },
-    { key: 'txns', label: 'আয়-ব্যয় হিসাব (Income/Expense)', count: allTxnsList.length, desc: 'দোকানের সকল খরচ ও আয় এন্ট্রি' },
-    { key: 'stockInRecords', label: 'স্টক ইন রেকর্ড (Stock In)', count: stockInRecordsCount, desc: 'ভেন্ডর ক্রয় ও স্টক ইন ইতিহাস' },
-    { key: 'deliveryChallans', label: 'ডেলিভারি চালান (Delivery Challans)', count: allDeliveriesList.length, desc: 'ট্রিপ ভিত্তিক মাল ডেলিভারি রেকর্ড' },
-    { key: 'customers', label: 'গ্রাহক তালিকা (Customers)', count: customers.length, desc: 'সকল কাস্টমার প্রোফাইল' },
-    { key: 'products', label: 'পণ্য ও স্টক (Products)', count: allProductsList.length, desc: 'সকল পণ্য ক্যাটালগ ও স্টক' },
-    { key: 'dealers', label: 'ডিলার মাস্টার (Dealers)', count: dealers.length, desc: 'সংরক্ষিত ডিল ও রেফারেন্স তালিকা' },
-    { key: 'smsLogs', label: 'SMS ইতিহাস ও রিপোর্ট (SMS Logs)', count: allSmsLogsList.length, desc: 'পাঠানো SMS লগ, ডেলিভারি রিপোর্ট ও খরচ' },
+    { key: 'invoices', label: tr('বিক্রয় চালান / মেমু (Invoices)', 'Sales Invoices / Memos'), count: invoices.length, desc: tr('সকল বিক্রয়ের বিল ও মেমু', 'All sales bills and memos') },
+    { key: 'payments', label: tr('টাকা জমার রশিদ (Pay Receipts)', 'Payment Receipts'), count: allPaymentsList.length, desc: tr('সকল ক্রেতার জমা রশিদ', 'All customer payment receipts') },
+    { key: 'txns', label: tr('আয়-ব্যয় হিসাব (Income/Expense)', 'Income / Expense Accounts'), count: allTxnsList.length, desc: tr('দোকানের সকল খরচ ও আয় এন্ট্রি', 'All shop expense & income entries') },
+    { key: 'stockInRecords', label: tr('স্টক ইন রেকর্ড (Stock In)', 'Stock In Records'), count: stockInRecordsCount, desc: tr('ভেন্ডর ক্রয় ও স্টক ইন ইতিহাস', 'Vendor purchase & stock-in history') },
+    { key: 'deliveryChallans', label: tr('ডেলিভারি চালান (Delivery Challans)', 'Delivery Challans'), count: allDeliveriesList.length, desc: tr('ট্রিপ ভিত্তিক মাল ডেলিভারি রেকর্ড', 'Trip-wise goods delivery records') },
+    { key: 'customers', label: tr('গ্রাহক তালিকা (Customers)', 'Customers List'), count: customers.length, desc: tr('সকল কাস্টমার প্রোফাইল', 'All customer profiles') },
+    { key: 'products', label: tr('পণ্য ও স্টক (Products)', 'Products & Stock'), count: allProductsList.length, desc: tr('সকল পণ্য ক্যাটালগ ও স্টক', 'All product catalog & stock') },
+    { key: 'dealers', label: tr('ডিলার মাস্টার (Dealers)', 'Dealers Master'), count: dealers.length, desc: tr('সংরক্ষিত ডিল ও রেফারেন্স তালিকা', 'Saved deals & reference list') },
+    { key: 'smsLogs', label: tr('SMS ইতিহাস ও রিপোর্ট (SMS Logs)', 'SMS History & Logs'), count: allSmsLogsList.length, desc: tr('পাঠানো SMS লগ, ডেলিভারি রিপোর্ট ও খরচ', 'Sent SMS logs, delivery reports & cost') },
   ];
 
   return (
@@ -859,17 +972,17 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           </div>
           <div className="min-w-0">
             <h2 className="font-bold text-xs sm:text-sm tracking-wide text-slate-100 truncate">
-              এডমিন কন্ট্রোল ও ডিল মাস্টার
+              {tr('এডমিন কন্ট্রোল ও ডিল মাস্টার', 'Admin Control & Deal Master')}
             </h2>
             <p className="text-[10px] text-slate-400 truncate">
-              ইউজার, ডিল মাস্টার, পারমিশন ও ডাটা ব্যাকআপ/ডিলেট
+              {tr('ইউজার, ডিল মাস্টার, পারমিশন ও ডাটা ব্যাকআপ/ডিলেট', 'Users, Deal Master, Permissions & Data Backup/Delete')}
             </p>
           </div>
         </div>
 
         {/* Current User Badge */}
         <div className="flex items-center gap-2 bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700 shrink-0">
-          <span className="text-slate-400 hidden sm:inline">লগিন ইউজার:</span>
+          <span className="text-slate-400 hidden sm:inline">{tr('লগিন ইউজার:', 'Logged in:')}</span>
           <span className="font-bold text-amber-300">{currentUser.name}</span>
           <span className="px-1.5 py-0.2 bg-amber-500/20 text-amber-300 rounded text-[10px] font-mono uppercase">
             {currentUser.role}
@@ -888,7 +1001,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           }`}
         >
           <Users className="w-3.5 h-3.5" />
-          ইউজার কন্ট্রোল ({users.length})
+          {tr('ইউজার কন্ট্রোল', 'User Control')} ({users.length})
         </button>
         <button
           onClick={() => setActiveSubTab('deals')}
@@ -899,7 +1012,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           }`}
         >
           <Briefcase className="w-3.5 h-3.5" />
-          কাস্টমার ডিল মাস্টার ({dealers.length})
+          {tr('কাস্টমার ডিল মাস্টার', 'Deal Master')} ({dealers.length})
         </button>
         <button
           onClick={() => setActiveSubTab('permissions')}
@@ -910,7 +1023,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           }`}
         >
           <Lock className="w-3.5 h-3.5" />
-          ভূমিকা ও অনুমতি
+          {tr('ভূমিকা ও অনুমতি', 'Roles & Permissions')}
         </button>
         <button
           onClick={() => setActiveSubTab('shop_print')}
@@ -921,7 +1034,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           }`}
         >
           <Building className="w-3.5 h-3.5" />
-          শপ ও প্রিন্ট সেটিংস
+          {tr('শপ ও প্রিন্ট সেটিংস', 'Shop & Print Settings')}
         </button>
         <button
           onClick={() => setActiveSubTab('sms_api')}
@@ -932,7 +1045,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           }`}
         >
           <MessageSquare className="w-3.5 h-3.5" />
-          SMS ও API কন্ট্রোল
+          {tr('SMS ও API কন্ট্রোল', 'SMS & API Control')}
           <span
             className={`px-1.5 py-0.2 rounded text-[9px] font-mono uppercase ${
               (smsSettings?.smsEnabled ?? StorageService.getSmsSettings().smsEnabled)
@@ -952,7 +1065,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           }`}
         >
           <Megaphone className="w-3.5 h-3.5" />
-          নোটিশ লাইন
+          {tr('নোটিশ লাইন', 'Notice Ticker')}
           <span
             className={`px-1.5 py-0.2 rounded text-[9px] font-mono uppercase ${
               noticeEnabled ? 'bg-emerald-500 text-white' : 'bg-slate-600 text-slate-200'
@@ -970,7 +1083,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           }`}
         >
           <Phone className="w-3.5 h-3.5" />
-          Contacts ও মেয়াদ
+          {tr('Contacts ও মেয়াদ', 'Contacts & Validity')}
         </button>
         <button
           onClick={() => setActiveSubTab('data_control')}
@@ -981,7 +1094,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
           }`}
         >
           <Database className="w-3.5 h-3.5" />
-          ডাটা ব্যাকআপ, রিস্টোর ও ডিলেট
+          {tr('ডাটা ব্যাকআপ, রিস্টোর ও ডিলেট', 'Backup, Restore & Delete')}
         </button>
       </div>
 
@@ -995,39 +1108,45 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-200">
                 <h3 className="font-bold text-slate-800 flex items-center gap-1.5">
                   <UserPlus className="w-4 h-4 text-amber-600" />
-                  {editingUserId ? 'ইউজার পরিবর্তন (Edit User)' : 'নতুন ইউজার যোগ (Add User)'}
+                  {editingUserId ? tr('ইউজার পরিবর্তন (Edit User)', 'Edit User') : tr('নতুন ইউজার যোগ (Add User)', 'Add New User')}
                 </h3>
                 {editingUserId && (
                   <button
                     onClick={handleResetUserForm}
                     className="text-xs text-slate-500 hover:text-slate-800"
                   >
-                    বাতিল
+                    {tr('বাতিল', 'Cancel')}
                   </button>
                 )}
               </div>
 
               {userStatusMsg && (
-                <div className="p-2 mb-3 bg-emerald-50 border border-emerald-300 text-emerald-700 rounded font-semibold text-xs">
+                <div
+                  className={`p-2 mb-3 rounded font-semibold text-xs border ${
+                    userStatusMsg.startsWith('❌')
+                      ? 'bg-rose-50 border-rose-300 text-rose-700'
+                      : 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  }`}
+                >
                   {userStatusMsg}
                 </div>
               )}
 
               <form onSubmit={handleSaveUser} className="space-y-3">
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">পূর্ণ নাম (Full Name): *</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('পূর্ণ নাম (Full Name): *', 'Full Name: *')}</label>
                   <input
                     type="text"
                     required
                     value={userName}
                     onChange={(e) => setUserName(e.target.value)}
-                    placeholder="e.g. মোঃ শফিকুল ইসলাম"
+                    placeholder={tr('উদাহরণ: মোঃ শফিকুল ইসলাম', 'e.g. Md. Shafiqul Islam')}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 focus:bg-white focus:border-amber-600"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">ইউজারনেম (Login ID): *</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('ইউজারনেম (Login ID): *', 'Username (Login ID): *')}</label>
                   <input
                     type="text"
                     required
@@ -1039,31 +1158,31 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">পাসওয়ার্ড (Password): *</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('পাসওয়ার্ড (Password): *', 'Password: *')}</label>
                   <input
                     type="text"
                     required
                     value={userPassword}
                     onChange={(e) => setUserPassword(e.target.value)}
-                    placeholder="পাসওয়ার্ড লিখুন"
+                    placeholder={tr('পাসওয়ার্ড লিখুন', 'Enter password')}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 font-mono focus:bg-white focus:border-amber-600"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">দায়িত্ব / ভূমিকা (Role): *</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('দায়িত্ব / ভূমিকা (Role): *', 'Role: *')}</label>
                   <select
                     value={userRole}
                     onChange={(e) => setUserRole(e.target.value as UserRole)}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 font-bold focus:bg-white focus:border-amber-600"
                   >
-                    <option value="staff">সেলস স্টাফ (Staff / Operator)</option>
-                    <option value="admin">সিস্টেম এডমিন (Super Admin)</option>
+                    <option value="staff">{tr('সেলস স্টাফ (Staff / Operator)', 'Sales Staff (Staff / Operator)')}</option>
+                    <option value="admin">{tr('সিস্টেম এডমিন (Super Admin)', 'System Admin (Super Admin)')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">মোবাইল নম্বর (Phone):</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('মোবাইল নম্বর (Phone):', 'Mobile Number (Phone):')}</label>
                   <input
                     type="text"
                     value={userPhone}
@@ -1079,7 +1198,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     className="flex-1 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center justify-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    {editingUserId ? 'আপডেট করুন' : 'ইউজার সংরক্ষণ'}
+                    {editingUserId ? tr('আপডেট করুন', 'Update User') : tr('ইউজার সংরক্ষণ', 'Save User')}
                   </button>
                   {editingUserId && (
                     <button
@@ -1087,7 +1206,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={handleResetUserForm}
                       className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-bold transition"
                     >
-                      বাতিল
+                      {tr('বাতিল', 'Cancel')}
                     </button>
                   )}
                 </div>
@@ -1099,10 +1218,10 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-slate-800 text-white px-3 py-2 flex items-center justify-between">
                 <span className="font-bold flex items-center gap-2">
                   <Users className="w-4 h-4 text-amber-400" />
-                  সিস্টেম ইউজার তালিকা ({users.length} জন)
+                  {tr('সিস্টেম ইউজার তালিকা', 'System Users')} ({users.length} {tr('জন', 'users')})
                 </span>
                 <span className="text-[11px] text-slate-300">
-                  লগিন ইউজার পাসওয়ার্ড পরিবর্তন ও একাউন্ট ম্যানেজ
+                  {tr('লগিন ইউজার পাসওয়ার্ড পরিবর্তন ও একাউন্ট ম্যানেজ', 'Manage user passwords and accounts')}
                 </span>
               </div>
 
@@ -1110,13 +1229,13 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold">
-                      <th className="py-2 px-3">নাম</th>
-                      <th className="py-2 px-3">ইউজারনেম</th>
-                      <th className="py-2 px-3">ভূমিকা</th>
-                      <th className="py-2 px-3">পাসওয়ার্ড</th>
-                      <th className="py-2 px-3">মোবাইল</th>
-                      <th className="py-2 px-3">তৈরির তারিখ</th>
-                      <th className="py-2 px-3 text-right">অ্যাকশন</th>
+                      <th className="py-2 px-3">{tr('নাম', 'Name')}</th>
+                      <th className="py-2 px-3">{tr('ইউজারনেম', 'Username')}</th>
+                      <th className="py-2 px-3">{tr('ভূমিকা', 'Role')}</th>
+                      <th className="py-2 px-3">{tr('পাসওয়ার্ড', 'Password')}</th>
+                      <th className="py-2 px-3">{tr('মোবাইল', 'Mobile')}</th>
+                      <th className="py-2 px-3">{tr('তৈরির তারিখ', 'Created At')}</th>
+                      <th className="py-2 px-3 text-right">{tr('অ্যাকশন', 'Action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -1133,7 +1252,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                             {u.name}
                             {isCurrent && (
                               <span className="ml-1 text-[10px] text-amber-700 bg-amber-100 px-1 py-0.2 rounded font-normal">
-                                (আপনি)
+                                {tr('(আপনি)', '(You)')}
                               </span>
                             )}
                           </td>
@@ -1165,7 +1284,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                               <button
                                 onClick={() => handleEditUser(u)}
                                 className="p-1 text-slate-600 hover:text-amber-700 hover:bg-slate-100 rounded transition cursor-pointer"
-                                title="এডিট করুন"
+                                title={tr('এডিট করুন', 'Edit')}
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </button>
@@ -1173,7 +1292,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                                 onClick={() => handleDeleteUser(u)}
                                 disabled={isCurrent || (u.role === 'admin' && users.filter((x) => x.role === 'admin').length <= 1)}
                                 className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer disabled:opacity-20"
-                                title="মুছে ফেলুন"
+                                title={tr('মুছে ফেলুন', 'Delete')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1197,43 +1316,52 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-200">
                 <h3 className="font-bold text-slate-800 flex items-center gap-1.5">
                   <Briefcase className="w-4 h-4 text-emerald-600" />
-                  {editingDealId !== null ? 'ডিল পরিবর্তন (Edit Deal)' : 'নতুন ডিল সংরক্ষণ (Add Deal)'}
+                  {editingDealId !== null ? tr('ডিল পরিবর্তন (Edit Deal)', 'Edit Deal') : tr('নতুন ডিল সংরক্ষণ (Add Deal)', 'Add New Deal')}
                 </h3>
                 {editingDealId !== null && (
                   <button
                     onClick={handleResetDealForm}
                     className="text-xs text-slate-500 hover:text-slate-800"
                   >
-                    বাতিল
+                    {tr('বাতিল', 'Cancel')}
                   </button>
                 )}
               </div>
 
               {dealStatusMsg && (
-                <div className="p-2 mb-3 bg-emerald-50 border border-emerald-300 text-emerald-700 rounded font-semibold text-xs">
+                <div
+                  className={`p-2 mb-3 rounded font-semibold text-xs border ${
+                    dealStatusMsg.startsWith('❌')
+                      ? 'bg-rose-50 border-rose-300 text-rose-700'
+                      : 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  }`}
+                >
                   {dealStatusMsg}
                 </div>
               )}
 
               <p className="text-slate-500 text-[11px] mb-3">
-                গ্রাহকের সাথে ডিল/রেফারেন্সের নাম এখানে সংরক্ষণ থাকবে। বিলে টাইপ করার সাথে সাথে এই তালিকা থেকে অটো সাজেস্ট হবে।
+                {tr(
+                  'গ্রাহকের সাথে ডিল/রেফারেন্সের নাম এখানে সংরক্ষণ থাকবে। বিলে টাইপ করার সাথে সাথে এই তালিকা থেকে অটো সাজেস্ট হবে।',
+                  'Save customer deal/reference names here. They will auto-suggest as you type in billing.'
+                )}
               </p>
 
               <form onSubmit={handleSaveDeal} className="space-y-3">
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">ডিল/রেফারেন্সের নাম: *</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('ডিল/রেফারেন্সের নাম: *', 'Deal / Reference Name: *')}</label>
                   <input
                     type="text"
                     required
                     value={dealName}
                     onChange={(e) => setDealName(e.target.value)}
-                    placeholder="e.g. ডিলার - কামাল ব্রিকস"
+                    placeholder={tr('উদাহরণ: ডিলার - কামাল ব্রিকস', 'e.g. Dealer - Kamal Bricks')}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 font-semibold focus:bg-white focus:border-emerald-600"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">যোগাযোগ নম্বর (Phone):</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('যোগাযোগ নম্বর (Phone):', 'Contact Number (Phone):')}</label>
                   <input
                     type="text"
                     value={dealPhone}
@@ -1244,23 +1372,23 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">ঠিকানা / এরিয়া (Address):</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('ঠিকানা / এরিয়া (Address):', 'Address / Area:')}</label>
                   <input
                     type="text"
                     value={dealAddress}
                     onChange={(e) => setDealAddress(e.target.value)}
-                    placeholder="e.g. বনশ্রী, ঢাকা"
+                    placeholder={tr('উদাহরণ: বনশ্রী, ঢাকা', 'e.g. Banasree, Dhaka')}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 focus:bg-white focus:border-emerald-600"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">মন্তব্য (Note):</label>
+                  <label className="block text-slate-700 font-bold mb-1">{tr('মন্তব্য (Note):', 'Note:')}</label>
                   <textarea
                     rows={2}
                     value={dealNote}
                     onChange={(e) => setDealNote(e.target.value)}
-                    placeholder="ডিলার বিবরণ বা শর্ত"
+                    placeholder={tr('ডিলার বিবরণ বা শর্ত', 'Dealer details or terms')}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-slate-900 resize-none focus:bg-white focus:border-emerald-600"
                   />
                 </div>
@@ -1271,7 +1399,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     className="flex-1 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center justify-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" />
-                    {editingDealId !== null ? 'আপডেট করুন' : 'ডিল যোগ করুন'}
+                    {editingDealId !== null ? tr('আপডেট করুন', 'Update Deal') : tr('ডিল যোগ করুন', 'Add Deal')}
                   </button>
                   {editingDealId !== null && (
                     <button
@@ -1279,7 +1407,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={handleResetDealForm}
                       className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-bold transition"
                     >
-                      বাতিল
+                      {tr('বাতিল', 'Cancel')}
                     </button>
                   )}
                 </div>
@@ -1291,7 +1419,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-slate-800 text-white px-3 py-2 flex items-center justify-between">
                 <span className="font-bold flex items-center gap-2">
                   <Briefcase className="w-4 h-4 text-emerald-400" />
-                  সংরক্ষিত ডিলার ও রেফারেন্স তালিকা ({filteredDealers.length})
+                  {tr('সংরক্ষিত ডিলার ও রেফারেন্স তালিকা', 'Saved Dealers & References')} ({filteredDealers.length})
                 </span>
                 <div className="w-56">
                   <div className="relative">
@@ -1299,7 +1427,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       type="text"
                       value={dealSearch}
                       onChange={(e) => setDealSearch(e.target.value)}
-                      placeholder="ডিল খুঁজুন..."
+                      placeholder={tr('ডিল খুঁজুন...', 'Search deals...')}
                       className="w-full pl-7 pr-2 py-1 bg-slate-700 text-white placeholder-slate-400 rounded text-xs border border-slate-600 focus:outline-hidden"
                     />
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1.5" />
@@ -1311,20 +1439,20 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold">
-                      <th className="py-2 px-3">আইডি</th>
-                      <th className="py-2 px-3">ডিল / রেফারেন্সের নাম</th>
-                      <th className="py-2 px-3">ফোন</th>
-                      <th className="py-2 px-3">ঠিকানা</th>
-                      <th className="py-2 px-3">মন্তব্য</th>
-                      <th className="py-2 px-3 text-center">চালান সংখ্যা</th>
-                      <th className="py-2 px-3 text-right">অ্যাকশন</th>
+                      <th className="py-2 px-3">{tr('আইডি', 'ID')}</th>
+                      <th className="py-2 px-3">{tr('ডিল / রেফারেন্সের নাম', 'Deal / Reference Name')}</th>
+                      <th className="py-2 px-3">{tr('ফোন', 'Phone')}</th>
+                      <th className="py-2 px-3">{tr('ঠিকানা', 'Address')}</th>
+                      <th className="py-2 px-3">{tr('মন্তব্য', 'Note')}</th>
+                      <th className="py-2 px-3 text-center">{tr('চালান সংখ্যা', 'Invoices')}</th>
+                      <th className="py-2 px-3 text-right">{tr('অ্যাকশন', 'Action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {filteredDealers.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="py-8 text-center text-slate-400">
-                          কোন ডিল পাওয়া যায়নি।
+                          {tr('কোন ডিল পাওয়া যায়নি।', 'No deals found.')}
                         </td>
                       </tr>
                     ) : (
@@ -1359,21 +1487,21 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                                 <button
                                   onClick={() => handleOpenBatchRename(d)}
                                   className="px-2 py-1 text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded transition border border-slate-300"
-                                  title="সকল চালানে একযোগে এই ডিলের নাম পরিবর্তন করুন"
+                                  title={tr('সকল চালানে একযোগে এই ডিলের নাম পরিবর্তন করুন', 'Batch rename this deal across all invoices')}
                                 >
-                                  রিনেম
+                                  {tr('রিনেম', 'Rename')}
                                 </button>
                                 <button
                                   onClick={() => handleEditDeal(d)}
                                   className="p-1 text-slate-600 hover:text-emerald-700 hover:bg-slate-100 rounded transition cursor-pointer"
-                                  title="এডিট করুন"
+                                  title={tr('এডিট করুন', 'Edit')}
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => handleDeleteDeal(d)}
                                   className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
-                                  title="মুছে ফেলুন"
+                                  title={tr('মুছে ফেলুন', 'Delete')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1398,10 +1526,13 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div>
                 <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-amber-600" />
-                  স্টাফ নিয়ন্ত্রণ ও পারমিশন কন্ট্রোল (Staff Access Control)
+                  {tr('স্টাফ নিয়ন্ত্রণ ও পারমিশন কন্ট্রোল (Staff Access Control)', 'Staff Access Control & Permissions')}
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  এডমিন হিসেবে নির্ধারণ করুন সেলস স্টাফরা সফটওয়্যারে কোন কোন কাজের অনুমতি পাবে।
+                  {tr(
+                    'এডমিন হিসেবে নির্ধারণ করুন সেলস স্টাফরা সফটওয়্যারে কোন কোন কাজের অনুমতি পাবে।',
+                    'As Admin, choose which actions sales staff are permitted to perform.'
+                  )}
                 </p>
               </div>
 
@@ -1417,7 +1548,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   onClick={handleResetPerms}
                   className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded font-semibold text-xs transition cursor-pointer"
                 >
-                  ডিফল্ট রিসেট
+                  {tr('ডিফল্ট রিসেট', 'Reset Default')}
                 </button>
                 <button
                   type="button"
@@ -1425,7 +1556,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   className="px-4 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold text-xs shadow-xs transition cursor-pointer flex items-center gap-1.5"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  পারমিশন সংরক্ষণ করুন
+                  {tr('পারমিশন সংরক্ষণ করুন', 'Save Permissions')}
                 </button>
               </div>
             </div>
@@ -1436,15 +1567,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-white rounded-lg border border-slate-300 p-4 shadow-xs space-y-3">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-800 font-bold text-xs">
                   <FileText className="w-4 h-4 text-emerald-600" />
-                  <span>১. বিক্রয় ও মেমু নিয়ন্ত্রণ (Sales & Bills)</span>
+                  <span>{tr('১. বিক্রয় ও মেমু নিয়ন্ত্রণ (Sales & Bills)', '1. Sales & Billing Control')}</span>
                 </div>
 
                 <div className="space-y-2.5">
                   {/* canCreateInvoice */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">নতুন মেমু তৈরি</div>
-                      <div className="text-[11px] text-slate-500">নতুন বিক্রয় চালান ও বিল তৈরি করতে পারবে</div>
+                      <div className="font-bold text-slate-800">{tr('নতুন মেমু তৈরি', 'Create New Invoice')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('নতুন বিক্রয় চালান ও বিল তৈরি করতে পারবে', 'Can create new sales invoices and bills')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1457,8 +1588,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canEditInvoice */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">মেমু লোড ও সংশোধন</div>
-                      <div className="text-[11px] text-slate-500">পূর্বের সংরক্ষিত চালান লোড ও এডিট করতে পারবে</div>
+                      <div className="font-bold text-slate-800">{tr('মেমু লোড ও সংশোধন', 'Load & Edit Invoice')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('পূর্বের সংরক্ষিত চালান লোড ও এডিট করতে পারবে', 'Can load and edit previously saved invoices')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1471,8 +1602,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canDeleteInvoice */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-rose-700">চালান ডিলিট করার ক্ষমতা</div>
-                      <div className="text-[11px] text-slate-500">সংরক্ষিত মেমু সরাসরি সিস্টেম থেকে মুছে ফেলা</div>
+                      <div className="font-bold text-rose-700">{tr('চালান ডিলিট করার ক্ষমতা', 'Delete Invoices')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('সংরক্ষিত মেমু সরাসরি সিস্টেম থেকে মুছে ফেলা', 'Permanently delete saved invoices from system')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1485,8 +1616,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canChangeDeal */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">মেমুতে ডিল পরিবর্তন</div>
-                      <div className="text-[11px] text-slate-500">ভুলে অন্য নাম দেওয়া হলে মেমুতে ডিল বদলানো</div>
+                      <div className="font-bold text-slate-800">{tr('মেমুতে ডিল পরিবর্তন', 'Change Deal on Invoice')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('ভুলে অন্য নাম দেওয়া হলে মেমুতে ডিল বদলানো', 'Allow changing the deal/reference on an invoice')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1502,15 +1633,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-white rounded-lg border border-slate-300 p-4 shadow-xs space-y-3">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-800 font-bold text-xs">
                   <Truck className="w-4 h-4 text-emerald-600" />
-                  <span>২. স্টক ও চালান ডেলিভারি (Inventory)</span>
+                  <span>{tr('২. স্টক ও চালান ডেলিভারি (Inventory)', '2. Stock & Challan Delivery')}</span>
                 </div>
 
                 <div className="space-y-2.5">
                   {/* canAccessStock */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">স্টক ও চালান মেনু অ্যাক্সেস</div>
-                      <div className="text-[11px] text-slate-500">Stock & Challan মেনু ও গোডাউন স্টক দেখা</div>
+                      <div className="font-bold text-slate-800">{tr('স্টক ও চালান মেনু অ্যাক্সেস', 'Access Stock & Challan')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('Stock & Challan মেনু ও গোডাউন স্টক দেখা', 'Access Stock & Challan tab and view warehouse stock')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1523,8 +1654,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canDispatchDelivery */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">চালান ডেলিভারি পাঠানো</div>
-                      <div className="text-[11px] text-slate-500">ভেঙ্গে ট্রিপ বা ফুল চালান ডেলিভারি ও স্টক আউট</div>
+                      <div className="font-bold text-slate-800">{tr('চালান ডেলিভারি পাঠানো', 'Dispatch Delivery')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('ভেঙ্গে ট্রিপ বা ফুল চালান ডেলিভারি ও স্টক আউট', 'Send partial trip or full challan deliveries & stock out')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1537,8 +1668,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canStockIn */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">ভেন্ডর স্টক ইন (ক্রয়)</div>
-                      <div className="text-[11px] text-slate-500">চালান ও রেফারেন্স নম্বর সহ মাল ইনপুট ও স্টক বৃদ্ধি</div>
+                      <div className="font-bold text-slate-800">{tr('ভেন্ডর স্টক ইন (ক্রয়)', 'Vendor Stock In (Purchase)')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('চালান ও রেফারেন্স নম্বর সহ মাল ইনপুট ও স্টক বৃদ্ধি', 'Enter purchases with challan ref and increase stock')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1551,8 +1682,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canDeletePendingChallan */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-rose-700">পেন্ডিং চালান ডিলিট করা</div>
-                      <div className="text-[11px] text-slate-500">পেন্ডিং বা আংশিক ডেলিভারি চালান সরাসরি মুছে ফেলার অনুমতি</div>
+                      <div className="font-bold text-rose-700">{tr('পেন্ডিং চালান ডিলিট করা', 'Delete Pending Challans')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('পেন্ডিং বা আংশিক ডেলিভারি চালান সরাসরি মুছে ফেলার অনুমতি', 'Permission to delete pending or partial delivery challans')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1565,8 +1696,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canDeleteDeliveryChallan */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-rose-700">ডেলিভারি চালান ইতিহাস ডিলিট করা</div>
-                      <div className="text-[11px] text-slate-500">ডেলিভারি চালান ও ট্রিপ ইতিহাস তালিকা থেকে চালান মুছে ফেলার অনুমতি</div>
+                      <div className="font-bold text-rose-700">{tr('ডেলিভারি চালান ইতিহাস ডিলিট করা', 'Delete Delivery History')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('ডেলিভারি চালান ও ট্রিপ ইতিহাস তালিকা থেকে চালান মুছে ফেলার অনুমতি', 'Permission to delete challans from delivery trip history')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1582,15 +1713,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-white rounded-lg border border-slate-300 p-4 shadow-xs space-y-3">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-800 font-bold text-xs">
                   <Users className="w-4 h-4 text-emerald-600" />
-                  <span>৩. গ্রাহক ও পণ্য ব্যবস্থাপনা</span>
+                  <span>{tr('৩. গ্রাহক ও পণ্য ব্যবস্থাপনা', '3. Customer & Product Management')}</span>
                 </div>
 
                 <div className="space-y-2.5">
                   {/* canManageCustomers */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">গ্রাহক যোগ ও এডিট</div>
-                      <div className="text-[11px] text-slate-500">নতুন গ্রাহক তৈরি ও ফোন/ঠিকানা আপডেট</div>
+                      <div className="font-bold text-slate-800">{tr('গ্রাহক যোগ ও এডিট', 'Add & Edit Customers')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('নতুন গ্রাহক তৈরি ও ফোন/ঠিকানা আপডেট', 'Create customers and update phone/address')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1603,8 +1734,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canDeleteCustomers */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-rose-700">গ্রাহক ডিলিট করা</div>
-                      <div className="text-[11px] text-slate-500">গ্রাহকের প্রোফাইল সরাসরি মুছে ফেলার ক্ষমতা</div>
+                      <div className="font-bold text-rose-700">{tr('গ্রাহক ডিলিট করা', 'Delete Customers')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('গ্রাহকের প্রোফাইল সরাসরি মুছে ফেলার ক্ষমতা', 'Ability to permanently delete customer profiles')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1617,8 +1748,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canManageProducts */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">পণ্য ও বিক্রয় দর পরিবর্তন</div>
-                      <div className="text-[11px] text-slate-500">পণ্য ক্যাটালগে নতুন পণ্য যুক্ত ও রেট বদলানো</div>
+                      <div className="font-bold text-slate-800">{tr('পণ্য ও বিক্রয় দর পরিবর্তন', 'Manage Products & Rates')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('পণ্য ক্যাটালগে নতুন পণ্য যুক্ত ও রেট বদলানো', 'Add products to catalog and modify rates')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1634,15 +1765,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-white rounded-lg border border-slate-300 p-4 shadow-xs space-y-3">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-800 font-bold text-xs">
                   <Briefcase className="w-4 h-4 text-emerald-600" />
-                  <span>৪. আর্থিক হিসাব ও রিপোর্ট</span>
+                  <span>{tr('৪. আর্থিক হিসাব ও রিপোর্ট', '4. Accounts & Reports')}</span>
                 </div>
 
                 <div className="space-y-2.5">
                   {/* canRecordPayment */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">বাকি টাকা জমা নেওয়া</div>
-                      <div className="text-[11px] text-slate-500">Pay Receipt ও মানি রিসিট প্রিন্ট করার ক্ষমতা</div>
+                      <div className="font-bold text-slate-800">{tr('বাকি টাকা জমা নেওয়া', 'Record Due Payments')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('Pay Receipt ও মানি রিসিট প্রিন্ট করার ক্ষমতা', 'Receive payments & print money receipts')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1655,8 +1786,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canManageExpenses */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">আয়-ব্যয় খরচ এন্ট্রি</div>
-                      <div className="text-[11px] text-slate-500">দোকানের দৈনিক খরচ ও অন্যান্য আয়ের হিসাব</div>
+                      <div className="font-bold text-slate-800">{tr('আয়-ব্যয় খরচ এন্ট্রি', 'Income & Expense Entry')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('দোকানের দৈনিক খরচ ও অন্যান্য আয়ের হিসাব', 'Record daily shop expenses and other income')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1669,8 +1800,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canViewReports */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">বিক্রয় রিপোর্ট দেখা</div>
-                      <div className="text-[11px] text-slate-500">Daily Sales, Date-wise ও Dealer রিপোর্ট ভিউ</div>
+                      <div className="font-bold text-slate-800">{tr('বিক্রয় রিপোর্ট দেখা', 'View Sales Reports')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('Daily Sales, Date-wise ও Dealer রিপোর্ট ভিউ', 'View Daily Sales, Date-wise, and Dealer reports')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1686,15 +1817,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-white rounded-lg border border-slate-300 p-4 shadow-xs space-y-3">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-slate-800 font-bold text-xs">
                   <Lock className="w-4 h-4 text-emerald-600" />
-                  <span>৫. সিস্টেম সেটিংস ও ডাটা</span>
+                  <span>{tr('৫. সিস্টেম সেটিংস ও ডাটা', '5. System Settings & Data')}</span>
                 </div>
 
                 <div className="space-y-2.5">
                   {/* canAccessSettings */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">দোকান সেটিংস অ্যাক্সেস</div>
-                      <div className="text-[11px] text-slate-500">শপের নাম, ঠিকানা, মোবাইল, বিশেষ দ্রষ্টব্য ও লোগো বদলানো</div>
+                      <div className="font-bold text-slate-800">{tr('দোকান সেটিংস অ্যাক্সেস', 'Access Shop Settings')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('শপের নাম, ঠিকানা, মোবাইল, বিশেষ দ্রষ্টব্য ও লোগো বদলানো', 'Edit shop name, address, phone, note, and logo')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1707,8 +1838,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canSendSms */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-sky-800">SMS পাঠানো ও হিস্ট্রি দেখা (Send SMS)</div>
-                      <div className="text-[11px] text-slate-500">ইনভয়েস, জমা ও বকেয়া SMS পাঠানো ও SMS Center দেখা</div>
+                      <div className="font-bold text-sky-800">{tr('SMS পাঠানো ও হিস্ট্রি দেখা (Send SMS)', 'Send SMS & View History')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('ইনভয়েস, জমা ও বকেয়া SMS পাঠানো ও SMS Center দেখা', 'Send invoice/payment/due SMS & view SMS Center')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1721,8 +1852,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   {/* canManageSmsSettings */}
                   <label className="flex items-start justify-between gap-2 p-2 rounded hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-200 transition">
                     <div>
-                      <div className="font-bold text-slate-800">SMS গেটওয়ে সেটিংস ও ব্যালেন্স</div>
-                      <div className="text-[11px] text-slate-500">SMS প্রোভাইডার ও গেটওয়ে কনফিগারেশন পরিবর্তন করা</div>
+                      <div className="font-bold text-slate-800">{tr('SMS গেটওয়ে সেটিংস ও ব্যালেন্স', 'SMS Gateway Settings & Balance')}</div>
+                      <div className="text-[11px] text-slate-500">{tr('SMS প্রোভাইডার ও গেটওয়ে কনফিগারেশন পরিবর্তন করা', 'Modify SMS provider and gateway configuration')}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -1738,7 +1869,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
             {/* Bottom Save Bar */}
             <div className="bg-slate-50 rounded-lg border border-slate-200 p-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
               <span className="text-slate-600 text-xs font-semibold">
-                যেকোনো পারমিশন পরিবর্তন করার পর ডানপাশের বাটনে ক্লিক করে সংরক্ষণ করুন।
+                {tr('যেকোনো পারমিশন পরিবর্তন করার পর ডানপাশের বাটনে ক্লিক করে সংরক্ষণ করুন।', 'After changing any permission, click the button on the right to save.')}
               </span>
               <button
                 type="button"
@@ -1746,7 +1877,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 className="px-5 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold text-xs shadow-xs transition cursor-pointer flex items-center gap-1.5"
               >
                 <Check className="w-4 h-4" />
-                পারমিশন সংরক্ষণ করুন (Save All Permissions)
+                {tr('পারমিশন সংরক্ষণ করুন (Save All Permissions)', 'Save All Permissions')}
               </button>
             </div>
           </div>
@@ -1791,10 +1922,13 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <div>
                   <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                     <Megaphone className="w-4 h-4 text-amber-600" />
-                    সকল ইউজারের জন্য স্ক্রল নোটিশ লাইন (Broadcast Notice Ticker)
+                    {tr('সকল ইউজারের জন্য স্ক্রল নোটিশ লাইন (Broadcast Notice Ticker)', 'Broadcast Notice Ticker for All Users')}
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    এখানে দেওয়া মেসেজটি সাথে সাথে সব স্টাফ ও এডমিন ইউজারের স্ক্রিনের উপরে চলমান নোটিশ হিসেবে দেখা যাবে। ইচ্ছামত ON বা OFF রাখতে পারবেন।
+                    {tr(
+                      'এখানে দেওয়া মেসেজটি সাথে সাথে সব স্টাফ ও এডমিন ইউজারের স্ক্রিনের উপরে চলমান নোটিশ হিসেবে দেখা যাবে। ইচ্ছামত ON বা OFF রাখতে পারবেন।',
+                      'Messages set here appear immediately as a scrolling banner at the top for all staff and admin users. Toggle ON or OFF anytime.'
+                    )}
                   </p>
                 </div>
 
@@ -1809,20 +1943,23 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   }`}
                 >
                   <Power className="w-4 h-4" />
-                  <span>{noticeEnabled ? 'চালু আছে (ON)' : 'বন্ধ আছে (OFF)'}</span>
+                  <span>{noticeEnabled ? tr('চালু আছে (ON)', 'Active (ON)') : tr('বন্ধ আছে (OFF)', 'Inactive (OFF)')}</span>
                 </button>
               </div>
 
               <form onSubmit={handleSaveNoticeMessage} className="space-y-3">
                 <div>
                   <label className="block text-slate-700 font-bold mb-1">
-                    নোটিশ মেসেজ লিখুন (Notice Text):
+                    {tr('নোটিশ মেসেজ লিখুন (Notice Text):', 'Notice Message (Notice Text):')}
                   </label>
                   <textarea
                     rows={3}
                     value={noticeMessage}
                     onChange={(e) => setNoticeMessage(e.target.value)}
-                    placeholder="উদাহরণ: আজ বিকাল ৫টার পর স্টক গণনা করা হবে, সবাই সময়মতো চালান এন্ট্রি সম্পন্ন করুন..."
+                    placeholder={tr(
+                      'উদাহরণ: আজ বিকাল ৫টার পর স্টক গণনা করা হবে, সবাই সময়মতো চালান এন্ট্রি সম্পন্ন করুন...',
+                      'e.g. Stock count starts after 5 PM today, please complete all challan entries on time...'
+                    )}
                     className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 text-xs sm:text-sm focus:bg-white focus:border-amber-600 focus:outline-hidden"
                   />
                 </div>
@@ -1831,7 +1968,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   <div className="text-[11px] text-slate-500">
                     {propNotice?.updatedAt && (
                       <span>
-                        সর্বশেষ আপডেট: <strong>{propNotice.updatedAt}</strong>
+                        {tr('সর্বশেষ আপডেট:', 'Last updated:')} <strong>{propNotice.updatedAt}</strong>
                         {propNotice.updatedBy ? ` (${propNotice.updatedBy})` : ''}
                       </span>
                     )}
@@ -1844,19 +1981,23 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                         setNoticeMessage('');
                         if (noticeEnabled) {
                           setNoticeEnabled(false);
-                          publishNotice(false, '', 'নোটিশ মুছে ফেলে OFF করা হয়েছে।');
+                          publishNotice(
+                            false,
+                            '',
+                            tr('নোটিশ মুছে ফেলে OFF করা হয়েছে।', 'Notice cleared and turned OFF.')
+                          );
                         }
                       }}
                       className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer transition"
                     >
-                      মেসেজ মুছুন
+                      {tr('মেসেজ মুছুন', 'Clear Message')}
                     </button>
                     <button
                       type="submit"
                       className="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
                     >
                       <Check className="w-4 h-4" />
-                      সেভ ও প্রকাশ করুন (Save & Broadcast)
+                      {tr('সেভ ও প্রকাশ করুন (Save & Broadcast)', 'Save & Broadcast')}
                     </button>
                   </div>
                 </div>
@@ -1865,13 +2006,13 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               {/* Live Preview Box */}
               <div className="pt-3 border-t border-slate-200 space-y-1.5">
                 <span className="block text-[11px] font-bold text-slate-600">
-                  লাইভ প্রিভিউ (ইউজাররা যেভাবে দেখবে):
+                  {tr('লাইভ প্রিভিউ (ইউজাররা যেভাবে দেখবে):', 'Live Preview (As Users See It):')}
                 </span>
                 {noticeEnabled && noticeMessage.trim() ? (
                   <div className="bg-amber-400 text-slate-950 border border-amber-500 rounded flex items-center h-8 text-xs font-bold overflow-hidden">
                     <div className="bg-rose-700 text-white px-2.5 h-full flex items-center gap-1.5 shrink-0 z-10">
                       <Megaphone className="w-3.5 h-3.5 animate-pulse" />
-                      <span>নোটিশ</span>
+                      <span>{tr('নোটিশ', 'Notice')}</span>
                     </div>
                     <div className="notice-marquee-wrapper flex-1 h-full flex items-center">
                       <span className="notice-marquee-track px-4">{noticeMessage}</span>
@@ -1880,8 +2021,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 ) : (
                   <div className="bg-slate-100 border border-dashed border-slate-300 rounded p-2.5 text-center text-slate-500 text-xs">
                     {noticeEnabled
-                      ? 'মেসেজ লিখুন — প্রিভিউ এখানে দেখা যাবে'
-                      : 'নোটিশ লাইন বর্তমানে বন্ধ (OFF) আছে। চালু করতে উপরে ON বাটনে চাপুন।'}
+                      ? tr('মেসেজ লিখুন — প্রিভিউ এখানে দেখা যাবে', 'Enter a message — preview will appear here')
+                      : tr('নোটিশ লাইন বর্তমানে বন্ধ (OFF) আছে। চালু করতে উপরে ON বাটনে চাপুন।', 'Notice ticker is currently OFF. Click ON above to enable.')}
                   </div>
                 )}
               </div>
@@ -1909,17 +2050,20 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="pb-3 border-b border-slate-200">
                 <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                   <Phone className="w-4 h-4 text-amber-600" />
-                  ড্যাশবোর্ড Contacts ও সার্ভার মেয়াদ মেসেজ (Admin Controlled)
+                  {tr('ড্যাশবোর্ড Contacts ও সার্ভার মেয়াদ মেসেজ (Admin Controlled)', 'Dashboard Contacts & Service Expiry Message (Admin Controlled)')}
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  ড্যাশবোর্ডের উপরে থাকা "Contacts" অপশনের ভেতরে সব ইউজার (Admin ও Staff) এই তথ্য ও এডমিন মেসেজ দেখতে পাবে।
+                  {tr(
+                    'ড্যাশবোর্ডের উপরে থাকা "Contacts" অপশনের ভেতরে সব ইউজার (Admin ও Staff) এই তথ্য ও এডমিন মেসেজ দেখতে পাবে।',
+                    'All users (Admin & Staff) will see these contact details and admin message under the Dashboard "Contacts" popup.'
+                  )}
                 </p>
               </div>
 
               <form onSubmit={handleSaveContacts} className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">কোম্পানির নাম (Company):</label>
+                    <label className="block text-slate-700 font-bold mb-1">{tr('কোম্পানির নাম (Company):', 'Company Name:')}</label>
                     <input
                       type="text"
                       value={contactCompany}
@@ -1929,7 +2073,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">মোবাইল / হোয়াটসঅ্যাপ (Mobile):</label>
+                    <label className="block text-slate-700 font-bold mb-1">{tr('মোবাইল / হোয়াটসঅ্যাপ (Mobile):', 'Mobile / WhatsApp:')}</label>
                     <input
                       type="text"
                       value={contactPhones}
@@ -1942,7 +2086,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
 
                 <div>
                   <label className="block text-slate-700 font-bold mb-1">
-                    এডমিন থেকে সার্ভিস মেয়াদ / সার্ভার ফি মেসেজ (Message):
+                    {tr('এডমিন থেকে সার্ভিস মেয়াদ / সার্ভার ফি মেসেজ (Message):', 'Service Validity / Server Fee Message from Admin:')}
                   </label>
                   <textarea
                     rows={3}
@@ -1963,26 +2107,26 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     }}
                     className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer transition"
                   >
-                    ডিফল্ট টেক্সট বসান
+                    {tr('ডিফল্ট টেক্সট বসান', 'Restore Default Text')}
                   </button>
                   <button
                     type="submit"
                     className="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
                   >
                     <Check className="w-4 h-4" />
-                    সংরক্ষণ ও প্রকাশ করুন (Save & Publish)
+                    {tr('সংরক্ষণ ও প্রকাশ করুন (Save & Publish)', 'Save & Publish')}
                   </button>
                 </div>
               </form>
 
               <div className="pt-3 border-t border-slate-200 space-y-2">
                 <span className="block text-[11px] font-bold text-slate-600">
-                  ড্যাশবোর্ড Contacts প্রিভিউ:
+                  {tr('ড্যাশবোর্ড Contacts প্রিভিউ:', 'Dashboard Contacts Preview:')}
                 </span>
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2">
                   <div className="font-bold text-sm text-slate-900">{contactCompany || defaultContactsInfo.companyName}</div>
                   <div className="font-mono font-semibold text-slate-700">
-                    mobile:{contactPhones || defaultContactsInfo.phones}
+                    {tr('মোবাইল:', 'Mobile:')} {contactPhones || defaultContactsInfo.phones}
                   </div>
                   {contactMessage.trim() && (
                     <div className="bg-amber-50 border border-amber-300 rounded p-2.5 text-rose-800 font-bold">
@@ -2015,10 +2159,13 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="pb-3 border-b border-slate-200">
                 <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                   <Building className="w-4 h-4 text-emerald-700" />
-                  শপ প্রোফাইল ও প্রিন্ট কন্ট্রোল (Admin Full Settings)
+                  {tr('শপ প্রোফাইল ও প্রিন্ট কন্ট্রোল (Admin Full Settings)', 'Shop Profile & Print Control (Admin Full Settings)')}
                 </h3>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  সাধারণ ইউজাররা কেবল শপের নাম, ঠিকানা, মোবাইল, বিশেষ দ্রষ্টব্য ও লোগো পরিবর্তন করতে পারবে। Web/Email, Prepared by, ফুটার লেখা ও শুরু ইনভয়েস নম্বর শুধুমাত্র এই এডমিন প্যানেল থেকে নিয়ন্ত্রিত হবে।
+                  {tr(
+                    'সাধারণ ইউজাররা কেবল শপের নাম, ঠিকানা, মোবাইল, বিশেষ দ্রষ্টব্য ও লোগো পরিবর্তন করতে পারবে। Web/Email, ফুটার লেখা ও শুরু ইনভয়েস নম্বর শুধুমাত্র এই এডমিন প্যানেল থেকে নিয়ন্ত্রিত হবে। Prepared by নাম এখন থেকে লগইন করা ইউজার অনুযায়ী অটোমেটিক সেট হবে।',
+                    'Staff users can only edit Shop Name, Address, Phone, Special Note, and Logo. Web/Email, Footer Text, and Starting Invoice No are strictly controlled from this Admin panel. Prepared by is now set automatically from the logged-in user.'
+                  )}
                 </p>
               </div>
 
@@ -2026,12 +2173,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-4 space-y-3">
                 <div className="font-bold text-xs text-amber-900 flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-amber-700" />
-                  শুধুমাত্র এডমিন নিয়ন্ত্রিত প্রিন্ট ও সিস্টেম সেটিংস (Admin Only)
+                  {tr('শুধুমাত্র এডমিন নিয়ন্ত্রিত প্রিন্ট ও সিস্টেম সেটিংস (Admin Only)', 'Admin-Only Print & System Settings')}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Web / Email :</label>
+                    <label className="block text-slate-700 font-semibold mb-1">{tr('Web / Email :', 'Web / Email:')}</label>
                     <input
                       type="text"
                       value={shopWebInput}
@@ -2042,21 +2189,25 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   </div>
                   <div>
                     <label className="block text-slate-700 font-semibold mb-1">
-                      Prepared by (মেমু ও চালানের স্বাক্ষর নাম) :
+                      {tr('Prepared by (অটোমেটিক ইউজার নাম) :', 'Prepared by (Auto User Attribution):')}
                     </label>
-                    <input
-                      type="text"
-                      value={shopPreparedByInput}
-                      onChange={(e) => setShopPreparedByInput(e.target.value)}
-                      placeholder="e.g. AnayeT"
-                      className="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-slate-900 font-medium focus:border-amber-600 focus:outline-hidden"
-                    />
+                    <div className="w-full bg-emerald-50 border border-emerald-200 rounded px-3 py-1.5 text-emerald-900 text-xs flex items-center justify-between gap-2 min-h-[34px]">
+                      <span>
+                        {tr(
+                          'ইনভয়েস, চালান ও পে রিসিপ্টে লগইনকৃত ইউজারের নাম অটো আসবে',
+                          'Auto-filled from logged-in user on Invoices, Challans & Pay Receipts'
+                        )}
+                      </span>
+                      <span className="font-mono font-bold text-emerald-800 shrink-0">
+                        #{currentUser.name}#
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">ফুটার লেখা (প্রিন্টের একদম নিচে) :</label>
+                    <label className="block text-slate-700 font-semibold mb-1">{tr('ফুটার লেখা (প্রিন্টের একদম নিচে) :', 'Footer Text (Bottom of Printout):')}</label>
                     <input
                       type="text"
                       value={shopFooterInput}
@@ -2066,7 +2217,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">শুরু ইনভয়েস নম্বর (Start Invoice No) :</label>
+                    <label className="block text-slate-700 font-semibold mb-1">{tr('শুরু ইনভয়েস নম্বর (Start Invoice No) :', 'Starting Invoice No:')}</label>
                     <input
                       type="text"
                       value={shopStartInvInput}
@@ -2081,11 +2232,11 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               {/* Shop Profile Fields (also editable by admin) */}
               <div className="space-y-3 pt-1">
                 <div className="font-bold text-xs text-slate-800">
-                  সাধারণ শপ প্রোফাইল তথ্য (ইউজার ও এডমিন উভয়েই দেখতে/বদলাতে পারবে):
+                  {tr('সাধারণ শপ প্রোফাইল তথ্য (ইউজার ও এডমিন উভয়েই দেখতে/বদলাতে পারবে):', 'General Shop Profile Info (Editable by both Users & Admin):')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">দোকানের নাম (Shop Name) : *</label>
+                    <label className="block text-slate-700 font-semibold mb-1">{tr('দোকানের নাম (Shop Name) : *', 'Shop Name: *')}</label>
                     <input
                       type="text"
                       value={shopNameInput}
@@ -2094,7 +2245,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">মোবাইল নাম্বারসমূহ (Phones) :</label>
+                    <label className="block text-slate-700 font-semibold mb-1">{tr('মোবাইল নাম্বারসমূহ (Phones) :', 'Phone Numbers:')}</label>
                     <input
                       type="text"
                       value={shopPhonesInput}
@@ -2105,7 +2256,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-1">ঠিকানা (Address) :</label>
+                  <label className="block text-slate-700 font-semibold mb-1">{tr('ঠিকানা (Address) :', 'Address:')}</label>
                   <input
                     type="text"
                     value={shopAddressInput}
@@ -2115,7 +2266,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-1">বিশেষ দ্রষ্টব্য (শর্তাবলী) :</label>
+                  <label className="block text-slate-700 font-semibold mb-1">{tr('বিশেষ দ্রষ্টব্য (শর্তাবলী) :', 'Special Note (Terms):')}</label>
                   <textarea
                     rows={3}
                     value={shopNoteInput}
@@ -2125,7 +2276,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 </div>
 
                 <div className="pt-2 border-t border-slate-200">
-                  <label className="block text-slate-700 font-semibold mb-2">দোকানের লোগো (Logo Image) :</label>
+                  <label className="block text-slate-700 font-semibold mb-2">{tr('দোকানের লোগো (Logo Image) :', 'Shop Logo:')}</label>
                   <div className="flex items-center gap-4">
                     {shopLogoInput ? (
                       <div className="relative border border-slate-300 rounded p-1 bg-slate-50 w-16 h-16 flex items-center justify-center">
@@ -2140,12 +2291,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       </div>
                     ) : (
                       <div className="border border-dashed border-slate-300 rounded w-16 h-16 flex items-center justify-center text-slate-400 bg-slate-50 text-[10px]">
-                        No logo
+                        {tr('লোগো নেই', 'No logo')}
                       </div>
                     )}
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded font-semibold cursor-pointer transition shadow-xs text-xs">
                       <Upload className="w-3.5 h-3.5" />
-                      লোগো ছবি বাছুন
+                      {tr('লোগো ছবি বাছুন', 'Choose Logo Image')}
                       <input type="file" accept="image/*" onChange={handleAdminLogoUpload} className="hidden" />
                     </label>
                   </div>
@@ -2158,7 +2309,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded cursor-pointer transition shadow-xs flex items-center gap-2 text-xs"
                 >
                   <Check className="w-4 h-4" />
-                  সকল শপ ও প্রিন্ট সেটিংস সংরক্ষণ করুন
+                  {tr('সকল শপ ও প্রিন্ট সেটিংস সংরক্ষণ করুন', 'Save All Shop & Print Settings')}
                 </button>
               </div>
             </form>
@@ -2196,10 +2347,13 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <div>
                   <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                     <Database className="w-4 h-4 text-emerald-700" />
-                    সম্পূর্ণ ডাটা ব্যাকআপ ও রিস্টোর (Cloud + Local Backup & Restore)
+                    {tr('সম্পূর্ণ ডাটা ব্যাকআপ ও রিস্টোর (Cloud + Local Backup & Restore)', 'Full Data Backup & Restore (Cloud + Local)')}
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    ব্যাকআপ রিস্টোর করলে স্বয়ংক্রিয়ভাবে ক্লাউড ডাটাবেসেও আপডেট হবে, যাতে সব ইউজার ও ডিভাইস সাথে সাথে আপডেট ডাটা পায়।
+                    {tr(
+                      'ব্যাকআপ রিস্টোর করলে স্বয়ংক্রিয়ভাবে ক্লাউড ডাটাবেসেও আপডেট হবে, যাতে সব ইউজার ও ডিভাইস সাথে সাথে আপডেট ডাটা পায়।',
+                      'Restoring backup automatically updates the cloud database so all users and devices sync immediately.'
+                    )}
                   </p>
                 </div>
               </div>
@@ -2212,12 +2366,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white rounded-lg font-bold cursor-pointer transition shadow-xs flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
-                  সম্পূর্ণ ব্যাকআপ ডাউনলোড করুন (JSON)
+                  {tr('সম্পূর্ণ ব্যাকআপ ডাউনলোড করুন (JSON)', 'Download Full Backup (JSON)')}
                 </button>
 
                 <label className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold cursor-pointer transition shadow-xs flex items-center gap-2">
                   <Upload className="w-4 h-4" />
-                  {isDataBusy ? 'প্রসেস হচ্ছে...' : 'ব্যাকআপ ফাইল থেকে রিস্টোর করুন'}
+                  {isDataBusy ? tr('প্রসেস হচ্ছে...', 'Processing...') : tr('ব্যাকআপ ফাইল থেকে রিস্টোর করুন', 'Restore from Backup File')}
                   <input
                     type="file"
                     accept=".json"
@@ -2235,10 +2389,13 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <div>
                   <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                     <BarChart3 className="w-4 h-4 text-amber-700" />
-                    রিপোর্ট ও ট্রাঞ্জেকশান আলাদাভাবে রিসেট / ডিলেট (Report-Wise & Daily Transaction Reset)
+                    {tr('রিপোর্ট ও ট্রাঞ্জেকশান আলাদাভাবে রিসেট / ডিলেট (Report-Wise & Daily Transaction Reset)', 'Report-Wise & Daily Transaction Reset / Delete')}
                   </h3>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    ডেইলি ট্রাঞ্জেকশান রিপোর্ট সহ প্রতিটি রিপোর্টের ডাটা আলাদাভাবে নির্দিষ্ট তারিখ অথবা সম্পূর্ণ রিসেট/ডিলেট করুন। যেকোনো ডিলিটে ক্লিক করলে ওয়ার্নিং মেসেজ আসবে।
+                    {tr(
+                      'ডেইলি ট্রাঞ্জেকশান রিপোর্ট সহ প্রতিটি রিপোর্টের ডাটা আলাদাভাবে নির্দিষ্ট তারিখ অথবা সম্পূর্ণ রিসেট/ডিলেট করুন। যেকোনো ডিলিটে ক্লিক করলে ওয়ার্নিং মেসেজ আসবে।',
+                      'Reset or delete each report individually (including Daily Transaction Report) by date range or all data. Clicking delete always shows a warning confirmation.'
+                    )}
                   </p>
                 </div>
 
@@ -2246,7 +2403,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <div className="flex flex-wrap items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg p-2">
                   <Calendar className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                   <div className="flex items-center gap-1">
-                    <span className="text-[10px] font-bold text-slate-700">থেকে:</span>
+                    <span className="text-[10px] font-bold text-slate-700">{tr('থেকে:', 'From:')}</span>
                     <input
                       type="date"
                       value={reportResetFrom}
@@ -2255,7 +2412,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     />
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-[10px] font-bold text-slate-700">পর্যন্ত:</span>
+                    <span className="text-[10px] font-bold text-slate-700">{tr('পর্যন্ত:', 'To:')}</span>
                     <input
                       type="date"
                       value={reportResetTo}
@@ -2269,21 +2426,21 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() => setPresetReportRange('today')}
                       className="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded text-[10px] font-bold text-amber-900 cursor-pointer"
                     >
-                      আজকে
+                      {tr('আজকে', 'Today')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setPresetReportRange('7days')}
                       className="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded text-[10px] font-bold text-amber-900 cursor-pointer"
                     >
-                      ৭ দিন
+                      {tr('৭ দিন', '7 Days')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setPresetReportRange('month')}
                       className="px-2 py-1 bg-white hover:bg-amber-100 border border-amber-300 rounded text-[10px] font-bold text-amber-900 cursor-pointer"
                     >
-                      এই মাস
+                      {tr('এই মাস', 'This Month')}
                     </button>
                   </div>
                 </div>
@@ -2294,13 +2451,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <div className="p-3 rounded-lg border border-rose-200 bg-rose-50/40 flex flex-col justify-between gap-2.5">
                   <div>
                     <div className="font-bold text-slate-900 text-xs flex items-center justify-between gap-1">
-                      <span>১. ডেইলি ট্রাঞ্জেকশান রিপোর্ট (Daily Transaction)</span>
+                      <span>{tr('১. ডেইলি ট্রাঞ্জেকশান রিপোর্ট (Daily Transaction)', '1. Daily Transaction Report')}</span>
                     </div>
                     <p className="text-[11px] text-slate-600 mt-1">
-                      বিক্রয় চালান ({rangeInvoicesCount}), জমা রশিদ ({rangePaymentsCount}) এবং আয়-ব্যয় ({rangeTxnsCount}) সহ ডেইলি রিপোর্ট রিসেট।
+                      {tr(
+                        `বিক্রয় চালান (${rangeInvoicesCount}), জমা রশিদ (${rangePaymentsCount}) এবং আয়-ব্যয় (${rangeTxnsCount}) সহ ডেইলি রিপোর্ট রিসেট।`,
+                        `Reset daily report including Sales (${rangeInvoicesCount}), Receipts (${rangePaymentsCount}), and Income/Expense (${rangeTxnsCount}).`
+                      )}
                     </p>
                     <div className="mt-1.5 text-[10px] font-mono font-bold text-rose-800 bg-rose-100/80 px-2 py-0.5 rounded inline-block">
-                      নির্বাচিত তারিখে: {rangeDailyTotalCount} টি | মোট: {invoices.length + allPaymentsList.length + allTxnsList.length} টি
+                      {tr(`নির্বাচিত তারিখে: ${rangeDailyTotalCount} টি | মোট: ${invoices.length + allPaymentsList.length + allTxnsList.length} টি`, `In range: ${rangeDailyTotalCount} | Total: ${invoices.length + allPaymentsList.length + allTxnsList.length}`)}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 pt-1">
@@ -2310,16 +2470,22 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'daily_range', fromDate: reportResetFrom, toDate: reportResetTo },
-                          '⚠️ সতর্কতা! আপনি কি নিশ্চিত? (Daily Transaction Reset)',
-                          `ডেইলি ট্রাঞ্জেকশান রিপোর্ট (${reportResetFrom} থেকে ${reportResetTo}) — মোট ${rangeDailyTotalCount} টি এন্ট্রি`,
-                          `সাবধান! ${reportResetFrom} থেকে ${reportResetTo} তারিখের মধ্যকার ${rangeInvoicesCount} টি বিক্রয় চালান, ${rangePaymentsCount} টি জমা রশিদ এবং ${rangeTxnsCount} টি আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত (Are you sure)?`,
-                          'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                          tr('⚠️ সতর্কতা! আপনি কি নিশ্চিত? (Daily Transaction Reset)', '⚠️ Warning! Are you sure? (Daily Transaction Reset)'),
+                          tr(
+                            `ডেইলি ট্রাঞ্জেকশান রিপোর্ট (${reportResetFrom} থেকে ${reportResetTo}) — মোট ${rangeDailyTotalCount} টি এন্ট্রি`,
+                            `Daily Transaction Report (${reportResetFrom} to ${reportResetTo}) — Total ${rangeDailyTotalCount} entries`
+                          ),
+                          tr(
+                            `সাবধান! ${reportResetFrom} থেকে ${reportResetTo} তারিখের মধ্যকার ${rangeInvoicesCount} টি বিক্রয় চালান, ${rangePaymentsCount} টি জমা রশিদ এবং ${rangeTxnsCount} টি আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত (Are you sure)?`,
+                            `Caution! Between ${reportResetFrom} and ${reportResetTo}, ${rangeInvoicesCount} sales invoices, ${rangePaymentsCount} pay receipts, and ${rangeTxnsCount} income/expense entries will be permanently deleted. Are you sure?`
+                          ),
+                          tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                         )
                       }
                       className="flex-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <Trash2 className="w-3 h-3" />
-                      তারিখ অনুযায়ী ডিলেট ({rangeDailyTotalCount})
+                      {tr('তারিখ অনুযায়ী ডিলেট', 'By Date')} ({rangeDailyTotalCount})
                     </button>
                     <button
                       type="button"
@@ -2327,16 +2493,22 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'collections', targets: ['invoices', 'payments', 'txns'] },
-                          '⚠️ সতর্কতা! সকল ডেইলি ট্রাঞ্জেকশান রিসেট',
-                          `সকল তারিখের ডেইলি ট্রাঞ্জেকশান (${invoices.length} চালান, ${allPaymentsList.length} জমা, ${allTxnsList.length} আয়-ব্যয়)`,
-                          'সাবধান! এর ফলে সকল তারিখের সমস্ত বিক্রয় চালান, টাকা জমার রশিদ এবং আয়-ব্যয় হিসাব স্থায়ীভাবে মুছে যাবে। কাস্টমার ও পণ্য তালিকা অক্ষুণ্ণ থাকবে। আপনি কি নিশ্চিত?',
-                          'হ্যাঁ, আমি নিশ্চিত — সব রিসেট করুন'
+                          tr('⚠️ সতর্কতা! সকল ডেইলি ট্রাঞ্জেকশান রিসেট', '⚠️ Warning! Reset All Daily Transactions'),
+                          tr(
+                            `সকল তারিখের ডেইলি ট্রাঞ্জেকশান (${invoices.length} চালান, ${allPaymentsList.length} জমা, ${allTxnsList.length} আয়-ব্যয়)`,
+                            `All-time Daily Transactions (${invoices.length} Invoices, ${allPaymentsList.length} Receipts, ${allTxnsList.length} Txns)`
+                          ),
+                          tr(
+                            'সাবধান! এর ফলে সকল তারিখের সমস্ত বিক্রয় চালান, টাকা জমার রশিদ এবং আয়-ব্যয় হিসাব স্থায়ীভাবে মুছে যাবে। কাস্টমার ও পণ্য তালিকা অক্ষুণ্ণ থাকবে। আপনি কি নিশ্চিত?',
+                            'Caution! All sales invoices, pay receipts, and income/expense records across all dates will be permanently deleted. Customers and products will remain intact. Are you sure?'
+                          ),
+                          tr('হ্যাঁ, আমি নিশ্চিত — সব রিসেট করুন', 'Yes, I am sure — Reset All')
                         )
                       }
                       className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      সব রিসেট
+                      {tr('সব রিসেট', 'Reset All')}
                     </button>
                   </div>
                 </div>
@@ -2344,12 +2516,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 {/* 2. Sales & Invoice Reports */}
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2.5">
                   <div>
-                    <div className="font-bold text-slate-900 text-xs">২. সেলস ও চালান রিপোর্ট (Sales Reports)</div>
+                    <div className="font-bold text-slate-900 text-xs">{tr('২. সেলস ও চালান রিপোর্ট (Sales Reports)', '2. Sales & Invoice Reports')}</div>
                     <p className="text-[11px] text-slate-600 mt-1">
-                      তারিখভিত্তিক, পণ্যভিত্তিক, নগদ/বাকি ও ডিলারভিত্তিক সেলস রিপোর্টের মূল চালান ডাটা।
+                      {tr('তারিখভিত্তিক, পণ্যভিত্তিক, নগদ/বাকি ও ডিলারভিত্তিক সেলস রিপোর্টের মূল চালান ডাটা।', 'Core invoice data for date-wise, product-wise, cash/due & dealer sales reports.')}
                     </p>
                     <div className="mt-1.5 text-[10px] font-mono font-bold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded inline-block">
-                      নির্বাচিত তারিখে: {rangeInvoicesCount} টি | মোট: {invoices.length} টি
+                      {tr(`নির্বাচিত তারিখে: ${rangeInvoicesCount} টি | মোট: ${invoices.length} টি`, `In range: ${rangeInvoicesCount} | Total: ${invoices.length}`)}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 pt-1">
@@ -2359,16 +2531,19 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'collection_range', target: 'invoices', fromDate: reportResetFrom, toDate: reportResetTo },
-                          '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
-                          `বিক্রয় চালান (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeInvoicesCount} টি`,
-                          `সাবধান! নির্বাচিত তারিখের ${rangeInvoicesCount} টি বিক্রয় চালান ও সংশ্লিষ্ট ডেলিভারি রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
-                          'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                          tr('⚠️ সতর্কতা! আপনি কি নিশ্চিত?', '⚠️ Warning! Are you sure?'),
+                          tr(`বিক্রয় চালান (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeInvoicesCount} টি`, `Sales Invoices (${reportResetFrom} to ${reportResetTo}) — ${rangeInvoicesCount}`),
+                          tr(
+                            `সাবধান! নির্বাচিত তারিখের ${rangeInvoicesCount} টি বিক্রয় চালান ও সংশ্লিষ্ট ডেলিভারি রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
+                            `Caution! ${rangeInvoicesCount} sales invoices and related delivery records in the selected range will be permanently deleted. Are you sure?`
+                          ),
+                          tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                         )
                       }
                       className="flex-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <Trash2 className="w-3 h-3" />
-                      তারিখ অনুযায়ী ({rangeInvoicesCount})
+                      {tr('তারিখ অনুযায়ী', 'By Date')} ({rangeInvoicesCount})
                     </button>
                     <button
                       type="button"
@@ -2376,16 +2551,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'collections', targets: ['invoices'] },
-                          '⚠️ সতর্কতা! সকল সেলস রিপোর্ট রিসেট',
-                          `সকল বিক্রয় চালান — ${invoices.length} টি`,
-                          'সাবধান! সকল তারিখের সমস্ত বিক্রয় চালান ও সেলস রিপোর্টের ডাটা স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?',
-                          'হ্যাঁ, আমি নিশ্চিত — সব মুছুন'
+                          tr('⚠️ সতর্কতা! সকল সেলস রিপোর্ট রিসেট', '⚠️ Warning! Reset All Sales Reports'),
+                          tr(`সকল বিক্রয় চালান — ${invoices.length} টি`, `All Sales Invoices — ${invoices.length}`),
+                          tr('সাবধান! সকল তারিখের সমস্ত বিক্রয় চালান ও সেলস রিপোর্টের ডাটা স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?', 'Caution! All sales invoices and sales report data across all dates will be permanently deleted. Are you sure?'),
+                          tr('হ্যাঁ, আমি নিশ্চিত — সব মুছুন', 'Yes, I am sure — Delete All')
                         )
                       }
                       className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      সব রিসেট
+                      {tr('সব রিসেট', 'Reset All')}
                     </button>
                   </div>
                 </div>
@@ -2393,12 +2568,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 {/* 3. Pay Receipts Report */}
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2.5">
                   <div>
-                    <div className="font-bold text-slate-900 text-xs">৩. টাকা জমা ও কালেকশন রিপোর্ট (Payments)</div>
+                    <div className="font-bold text-slate-900 text-xs">{tr('৩. টাকা জমা ও কালেকশন রিপোর্ট (Payments)', '3. Pay Receipts & Collection Report')}</div>
                     <p className="text-[11px] text-slate-600 mt-1">
-                      কাস্টমার জমা রশিদ ও দৈনিক কালেকশন রিপোর্টের এন্ট্রি আলাদাভাবে রিসেট করুন।
+                      {tr('কাস্টমার জমা রশিদ ও দৈনিক কালেকশন রিপোর্টের এন্ট্রি আলাদাভাবে রিসেট করুন।', 'Reset customer payment receipts and daily collection entries separately.')}
                     </p>
                     <div className="mt-1.5 text-[10px] font-mono font-bold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded inline-block">
-                      নির্বাচিত তারিখে: {rangePaymentsCount} টি | মোট: {allPaymentsList.length} টি
+                      {tr(`নির্বাচিত তারিখে: ${rangePaymentsCount} টি | মোট: ${allPaymentsList.length} টি`, `In range: ${rangePaymentsCount} | Total: ${allPaymentsList.length}`)}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 pt-1">
@@ -2408,16 +2583,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'collection_range', target: 'payments', fromDate: reportResetFrom, toDate: reportResetTo },
-                          '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
-                          `জমা রশিদ (${reportResetFrom} থেকে ${reportResetTo}) — ${rangePaymentsCount} টি`,
-                          `সাবধান! নির্বাচিত তারিখের ${rangePaymentsCount} টি টাকা জমার রশিদ স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
-                          'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                          tr('⚠️ সতর্কতা! আপনি কি নিশ্চিত?', '⚠️ Warning! Are you sure?'),
+                          tr(`জমা রশিদ (${reportResetFrom} থেকে ${reportResetTo}) — ${rangePaymentsCount} টি`, `Pay Receipts (${reportResetFrom} to ${reportResetTo}) — ${rangePaymentsCount}`),
+                          tr(`সাবধান! নির্বাচিত তারিখের ${rangePaymentsCount} টি টাকা জমার রশিদ স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`, `Caution! ${rangePaymentsCount} payment receipts in the selected date range will be permanently deleted. Are you sure?`),
+                          tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                         )
                       }
                       className="flex-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <Trash2 className="w-3 h-3" />
-                      তারিখ অনুযায়ী ({rangePaymentsCount})
+                      {tr('তারিখ অনুযায়ী', 'By Date')} ({rangePaymentsCount})
                     </button>
                     <button
                       type="button"
@@ -2425,16 +2600,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'collections', targets: ['payments'] },
-                          '⚠️ সতর্কতা! সকল জমা রশিদ রিসেট',
-                          `সকল টাকা জমার রশিদ — ${allPaymentsList.length} টি`,
-                          'সাবধান! সকল তারিখের সমস্ত জমা রশিদ স্থায়ীভাবে মুছে যাবে এবং কাস্টমারদের বকেয়া হিসাব পরিবর্তিত হবে। আপনি কি নিশ্চিত?',
-                          'হ্যাঁ, আমি নিশ্চিত — সব মুছুন'
+                          tr('⚠️ সতর্কতা! সকল জমা রশিদ রিসেট', '⚠️ Warning! Reset All Pay Receipts'),
+                          tr(`সকল টাকা জমার রশিদ — ${allPaymentsList.length} টি`, `All Pay Receipts — ${allPaymentsList.length}`),
+                          tr('সাবধান! সকল তারিখের সমস্ত জমা রশিদ স্থায়ীভাবে মুছে যাবে এবং কাস্টমারদের বকেয়া হিসাব পরিবর্তিত হবে। আপনি কি নিশ্চিত?', 'Caution! All payment receipts across all dates will be permanently deleted, affecting customer balances. Are you sure?'),
+                          tr('হ্যাঁ, আমি নিশ্চিত — সব মুছুন', 'Yes, I am sure — Delete All')
                         )
                       }
                       className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      সব রিসেট
+                      {tr('সব রিসেট', 'Reset All')}
                     </button>
                   </div>
                 </div>
@@ -2442,12 +2617,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 {/* 4. Income & Expense Report */}
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2.5">
                   <div>
-                    <div className="font-bold text-slate-900 text-xs">৪. আয়-ব্যয় হিসাব রিপোর্ট (Income & Expense)</div>
+                    <div className="font-bold text-slate-900 text-xs">{tr('৪. আয়-ব্যয় হিসাব রিপোর্ট (Income & Expense)', '4. Income & Expense Report')}</div>
                     <p className="text-[11px] text-slate-600 mt-1">
-                      দোকানের দৈনিক অন্যান্য আয় ও খরচের হিসাব নির্দিষ্ট তারিখ বা সম্পূর্ণ রিসেট করুন।
+                      {tr('দোকানের দৈনিক অন্যান্য আয় ও খরচের হিসাব নির্দিষ্ট তারিখ বা সম্পূর্ণ রিসেট করুন।', 'Reset daily shop other income and expense entries by date or all.')}
                     </p>
                     <div className="mt-1.5 text-[10px] font-mono font-bold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded inline-block">
-                      নির্বাচিত তারিখে: {rangeTxnsCount} টি | মোট: {allTxnsList.length} টি
+                      {tr(`নির্বাচিত তারিখে: ${rangeTxnsCount} টি | মোট: ${allTxnsList.length} টি`, `In range: ${rangeTxnsCount} | Total: ${allTxnsList.length}`)}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 pt-1">
@@ -2457,16 +2632,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'collection_range', target: 'txns', fromDate: reportResetFrom, toDate: reportResetTo },
-                          '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
-                          `আয়-ব্যয় হিসাব (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeTxnsCount} টি`,
-                          `সাবধান! নির্বাচিত তারিখের ${rangeTxnsCount} টি আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
-                          'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                          tr('⚠️ সতর্কতা! আপনি কি নিশ্চিত?', '⚠️ Warning! Are you sure?'),
+                          tr(`আয়-ব্যয় হিসাব (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeTxnsCount} টি`, `Income/Expense (${reportResetFrom} to ${reportResetTo}) — ${rangeTxnsCount}`),
+                          tr(`সাবধান! নির্বাচিত তারিখের ${rangeTxnsCount} টি আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`, `Caution! ${rangeTxnsCount} income/expense entries in the selected range will be permanently deleted. Are you sure?`),
+                          tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                         )
                       }
                       className="flex-1 px-2.5 py-1.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <Trash2 className="w-3 h-3" />
-                      তারিখ অনুযায়ী ({rangeTxnsCount})
+                      {tr('তারিখ অনুযায়ী', 'By Date')} ({rangeTxnsCount})
                     </button>
                     <button
                       type="button"
@@ -2474,16 +2649,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'collections', targets: ['txns'] },
-                          '⚠️ সতর্কতা! সকল আয়-ব্যয় রিসেট',
-                          `সকল আয়-ব্যয় হিসাব — ${allTxnsList.length} টি`,
-                          'সাবধান! সকল তারিখের সমস্ত আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?',
-                          'হ্যাঁ, আমি নিশ্চিত — সব মুছুন'
+                          tr('⚠️ সতর্কতা! সকল আয়-ব্যয় রিসেট', '⚠️ Warning! Reset All Income/Expense'),
+                          tr(`সকল আয়-ব্যয় হিসাব — ${allTxnsList.length} টি`, `All Income/Expense — ${allTxnsList.length}`),
+                          tr('সাবধান! সকল তারিখের সমস্ত আয়-ব্যয় এন্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?', 'Caution! All income and expense entries across all dates will be permanently deleted. Are you sure?'),
+                          tr('হ্যাঁ, আমি নিশ্চিত — সব মুছুন', 'Yes, I am sure — Delete All')
                         )
                       }
                       className="px-2.5 py-1.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      সব রিসেট
+                      {tr('সব রিসেট', 'Reset All')}
                     </button>
                   </div>
                 </div>
@@ -2491,12 +2666,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 {/* 5. Stock Report Balance Reset & Stock-In/Delivery */}
                 <div className="p-3 rounded-lg border border-indigo-200 bg-indigo-50/40 flex flex-col justify-between gap-2.5">
                   <div>
-                    <div className="font-bold text-slate-900 text-xs">৫. স্টক রিপোর্ট ও গোডাউন রিসেট (Stock Report)</div>
+                    <div className="font-bold text-slate-900 text-xs">{tr('৫. স্টক রিপোর্ট ও গোডাউন রিসেট (Stock Report)', '5. Stock Report & Inventory Reset')}</div>
                     <p className="text-[11px] text-slate-600 mt-1">
-                      পণ্য তালিকা ({allProductsList.length} টি) অক্ষুণ্ণ রেখে সকল পণ্যের স্টক ০ করুন অথবা স্টক-ইন/ডেলিভারি মুছুন।
+                      {tr(
+                        `পণ্য তালিকা (${allProductsList.length} টি) অক্ষুণ্ণ রেখে সকল পণ্যের স্টক ০ করুন অথবা স্টক-ইন/ডেলিভারি মুছুন।`,
+                        `Reset all product stock to 0 while keeping product list (${allProductsList.length}), or delete Stock-In/Delivery records.`
+                      )}
                     </p>
                     <div className="mt-1.5 text-[10px] font-mono font-bold text-indigo-900 bg-indigo-100/80 px-2 py-0.5 rounded inline-block">
-                      স্টক-ইন: {rangeStockInCount}/{allStockInList.length} | ডেলিভারি: {rangeDeliveriesCount}/{allDeliveriesList.length}
+                      {tr(`স্টক-ইন: ${rangeStockInCount}/${allStockInList.length} | ডেলিভারি: ${rangeDeliveriesCount}/${allDeliveriesList.length}`, `Stock-In: ${rangeStockInCount}/${allStockInList.length} | Deliv: ${rangeDeliveriesCount}/${allDeliveriesList.length}`)}
                     </div>
                   </div>
                   <div className="flex flex-col gap-1.5 pt-1">
@@ -2506,16 +2684,19 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'reset_stock_zero' },
-                          '⚠️ সতর্কতা! সকল স্টক ব্যালেন্স ০ রিসেট',
-                          `${allProductsList.length} টি পণ্যের বর্তমান স্টক (Box / Piece / Sft) = ০`,
-                          `সাবধান! এর ফলে সকল ${allProductsList.length} টি পণ্যের বর্তমান স্টক পরিমাণ ০ হয়ে যাবে, তবে পণ্যের নাম, কোড ও রেট অক্ষুণ্ণ থাকবে। আপনি কি নিশ্চিত?`,
-                          'হ্যাঁ, আমি নিশ্চিত — স্টক ০ করুন'
+                          tr('⚠️ সতর্কতা! সকল স্টক ব্যালেন্স ০ রিসেট', '⚠️ Warning! Reset All Stock Balance to 0'),
+                          tr(`${allProductsList.length} টি পণ্যের বর্তমান স্টক (Box / Piece / Sft) = ০`, `Current Stock (Box / Piece / Sft) = 0 for ${allProductsList.length} products`),
+                          tr(
+                            `সাবধান! এর ফলে সকল ${allProductsList.length} টি পণ্যের বর্তমান স্টক পরিমাণ ০ হয়ে যাবে, তবে পণ্যের নাম, কোড ও রেট অক্ষুণ্ণ থাকবে। আপনি কি নিশ্চিত?`,
+                            `Caution! Current stock quantities for all ${allProductsList.length} products will be set to 0 while keeping product names, codes, and rates intact. Are you sure?`
+                          ),
+                          tr('হ্যাঁ, আমি নিশ্চিত — স্টক ০ করুন', 'Yes, I am sure — Set Stock to 0')
                         )
                       }
                       className="w-full px-2.5 py-1.5 bg-indigo-700 hover:bg-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      সব পণ্যের স্টক ০ রিসেট (পণ্য তালিকা থাকবে)
+                      {tr('সব পণ্যের স্টক ০ রিসেট (পণ্য তালিকা থাকবে)', 'Reset All Stock to 0 (Keep Products)')}
                     </button>
                     <div className="flex gap-1.5">
                       <button
@@ -2524,15 +2705,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                         onClick={() =>
                           openConfirmDeleteModal(
                             { kind: 'collection_range', target: 'stockInRecords', fromDate: reportResetFrom, toDate: reportResetTo },
-                            '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
-                            `স্টক-ইন রেকর্ড (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeStockInCount} টি`,
-                            `সাবধান! নির্বাচিত তারিখের ${rangeStockInCount} টি স্টক-ইন রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
-                            'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                            tr('⚠️ সতর্কতা! আপনি কি নিশ্চিত?', '⚠️ Warning! Are you sure?'),
+                            tr(`স্টক-ইন রেকর্ড (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeStockInCount} টি`, `Stock-In Records (${reportResetFrom} to ${reportResetTo}) — ${rangeStockInCount}`),
+                            tr(`সাবধান! নির্বাচিত তারিখের ${rangeStockInCount} টি স্টক-ইন রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`, `Caution! ${rangeStockInCount} stock-in records in the selected range will be permanently deleted. Are you sure?`),
+                            tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                           )
                         }
                         className="flex-1 px-2 py-1 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white rounded font-bold text-[10px] cursor-pointer transition"
                       >
-                        স্টক-ইন ডিলেট ({rangeStockInCount})
+                        {tr('স্টক-ইন ডিলেট', 'Del Stock-In')} ({rangeStockInCount})
                       </button>
                       <button
                         type="button"
@@ -2540,15 +2721,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                         onClick={() =>
                           openConfirmDeleteModal(
                             { kind: 'collection_range', target: 'deliveryChallans', fromDate: reportResetFrom, toDate: reportResetTo },
-                            '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
-                            `ডেলিভারি চালান (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeDeliveriesCount} টি`,
-                            `সাবধান! নির্বাচিত তারিখের ${rangeDeliveriesCount} টি ডেলিভারি চালান রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
-                            'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                            tr('⚠️ সতর্কতা! আপনি কি নিশ্চিত?', '⚠️ Warning! Are you sure?'),
+                            tr(`ডেলিভারি চালান (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeDeliveriesCount} টি`, `Delivery Challans (${reportResetFrom} to ${reportResetTo}) — ${rangeDeliveriesCount}`),
+                            tr(`সাবধান! নির্বাচিত তারিখের ${rangeDeliveriesCount} টি ডেলিভারি চালান রেকর্ড স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`, `Caution! ${rangeDeliveriesCount} delivery challan records in the selected range will be permanently deleted. Are you sure?`),
+                            tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                           )
                         }
                         className="flex-1 px-2 py-1 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white rounded font-bold text-[10px] cursor-pointer transition"
                       >
-                        ডেলিভারি ডিলেট ({rangeDeliveriesCount})
+                        {tr('ডেলিভারি ডিলেট', 'Del Delivery')} ({rangeDeliveriesCount})
                       </button>
                     </div>
                   </div>
@@ -2557,12 +2738,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 {/* 6. Customer Due & SMS Reports */}
                 <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-col justify-between gap-2.5">
                   <div>
-                    <div className="font-bold text-slate-900 text-xs">৬. ক্রেতা বকেয়া, ডিলার ও SMS রিপোর্ট</div>
+                    <div className="font-bold text-slate-900 text-xs">{tr('৬. ক্রেতা বকেয়া, ডিলার ও SMS রিপোর্ট', '6. Customer Due, Dealers & SMS Report')}</div>
                     <p className="text-[11px] text-slate-600 mt-1">
-                      কাস্টমারের পূর্বের বাকি (Open Due) ০ করা, ডিলার ও তারিখভিত্তিক SMS লগ রিসেট করুন।
+                      {tr('কাস্টমারের পূর্বের বাকি (Open Due) ০ করা, ডিলার ও তারিখভিত্তিক SMS লগ রিসেট করুন।', 'Reset customer Opening Due to 0, clear dealers or date-wise SMS logs.')}
                     </p>
                     <div className="mt-1.5 text-[10px] font-mono font-bold text-slate-700 bg-slate-200/70 px-2 py-0.5 rounded inline-block">
-                      গ্রাহক: {customers.length} | ডিলার: {dealers.length} | SMS: {rangeSmsLogsCount}/{allSmsLogsList.length}
+                      {tr(`গ্রাহক: ${customers.length} | ডিলার: ${dealers.length} | SMS: ${rangeSmsLogsCount}/${allSmsLogsList.length}`, `Cust: ${customers.length} | Deal: ${dealers.length} | SMS: ${rangeSmsLogsCount}/${allSmsLogsList.length}`)}
                     </div>
                   </div>
                   <div className="flex flex-col gap-1.5 pt-1">
@@ -2572,16 +2753,19 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       onClick={() =>
                         openConfirmDeleteModal(
                           { kind: 'reset_customer_opendue' },
-                          '⚠️ সতর্কতা! ক্রেতার পূর্বের বাকি ০ রিসেট',
-                          `সকল ${customers.length} জন কাস্টমারের পূর্বের বাকি (Open Due) = ০`,
-                          `সাবধান! এর ফলে সকল কাস্টমারের প্রোফাইলে থাকা পূর্বের বাকি (Opening Due) ০ হয়ে যাবে (চালানের বাকি অক্ষুণ্ণ থাকবে)। আপনি কি নিশ্চিত?`,
-                          'হ্যাঁ, আমি নিশ্চিত — বাকি ০ করুন'
+                          tr('⚠️ সতর্কতা! ক্রেতার পূর্বের বাকি ০ রিসেট', '⚠️ Warning! Reset Customer Opening Due to 0'),
+                          tr(`সকল ${customers.length} জন কাস্টমারের পূর্বের বাকি (Open Due) = ০`, `Opening Due = 0 for all ${customers.length} customers`),
+                          tr(
+                            'সাবধান! এর ফলে সকল কাস্টমারের প্রোফাইলে থাকা পূর্বের বাকি (Opening Due) ০ হয়ে যাবে (চালানের বাকি অক্ষুণ্ণ থাকবে)। আপনি কি নিশ্চিত?',
+                            'Caution! Opening Due on all customer profiles will be set to 0 (invoice dues remain intact). Are you sure?'
+                          ),
+                          tr('হ্যাঁ, আমি নিশ্চিত — বাকি ০ করুন', 'Yes, I am sure — Set Due to 0')
                         )
                       }
                       className="w-full px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded font-bold text-[11px] cursor-pointer transition flex items-center justify-center gap-1"
                     >
                       <RotateCcw className="w-3 h-3" />
-                      সকল কাস্টমারের পূর্বের বাকি ০ রিসেট
+                      {tr('সকল কাস্টমারের পূর্বের বাকি ০ রিসেট', 'Reset All Customer Opening Due to 0')}
                     </button>
                     <div className="flex gap-1.5">
                       <button
@@ -2590,15 +2774,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                         onClick={() =>
                           openConfirmDeleteModal(
                             { kind: 'collection_range', target: 'smsLogs', fromDate: reportResetFrom, toDate: reportResetTo },
-                            '⚠️ সতর্কতা! আপনি কি নিশ্চিত?',
-                            `SMS লগ ও রিপোর্ট (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeSmsLogsCount} টি`,
-                            `সাবধান! নির্বাচিত তারিখের ${rangeSmsLogsCount} টি SMS রিপোর্ট লগ স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
-                            'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                            tr('⚠️ সতর্কতা! আপনি কি নিশ্চিত?', '⚠️ Warning! Are you sure?'),
+                            tr(`SMS লগ ও রিপোর্ট (${reportResetFrom} থেকে ${reportResetTo}) — ${rangeSmsLogsCount} টি`, `SMS Logs (${reportResetFrom} to ${reportResetTo}) — ${rangeSmsLogsCount}`),
+                            tr(`সাবধান! নির্বাচিত তারিখের ${rangeSmsLogsCount} টি SMS রিপোর্ট লগ স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`, `Caution! ${rangeSmsLogsCount} SMS log entries in the selected range will be permanently deleted. Are you sure?`),
+                            tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                           )
                         }
                         className="flex-1 px-2 py-1 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-white rounded font-bold text-[10px] cursor-pointer transition"
                       >
-                        SMS লগ ({rangeSmsLogsCount})
+                        {tr('SMS লগ', 'SMS Logs')} ({rangeSmsLogsCount})
                       </button>
                       <button
                         type="button"
@@ -2606,15 +2790,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                         onClick={() =>
                           openConfirmDeleteModal(
                             { kind: 'collections', targets: ['dealers'] },
-                            '⚠️ সতর্কতা! সকল ডিলার তালিকা ডিলেট',
-                            `সকল ডিলার মাস্টার — ${dealers.length} টি`,
-                            `সাবধান! সংরক্ষিত সকল ${dealers.length} জন ডিলার তালিকা স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`,
-                            'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                            tr('⚠️ সতর্কতা! সকল ডিলার তালিকা ডিলেট', '⚠️ Warning! Delete All Dealers'),
+                            tr(`সকল ডিলার মাস্টার — ${dealers.length} টি`, `All Dealers — ${dealers.length}`),
+                            tr(`সাবধান! সংরক্ষিত সকল ${dealers.length} জন ডিলার তালিকা স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`, `Caution! All ${dealers.length} saved dealers will be permanently deleted. Are you sure?`),
+                            tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                           )
                         }
                         className="flex-1 px-2 py-1 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white rounded font-bold text-[10px] cursor-pointer transition"
                       >
-                        ডিলার ({dealers.length})
+                        {tr('ডিলার', 'Dealers')} ({dealers.length})
                       </button>
                     </div>
                   </div>
@@ -2628,10 +2812,13 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <div>
                   <h3 className="font-bold text-sm text-rose-800 flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-rose-600" />
-                    সকল ডাটা আলাদাভাবে ও একসাথে ডিলিট কন্ট্রোল (Individual & Full Data Delete)
+                    {tr('সকল ডাটা আলাদাভাবে ও একসাথে ডিলিট কন্ট্রোল (Individual & Full Data Delete)', 'Individual & Full Data Delete Control')}
                   </h3>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    প্রতিটি বিভাগের কার্ড থেকে সরাসরি আলাদাভাবে ডিলিট করুন অথবা টিক দিয়ে একসাথে একাধিক বিভাগ মুছে ফেলুন (ইউজার লগিন অক্ষুণ্ণ থাকবে)।
+                    {tr(
+                      'প্রতিটি বিভাগের কার্ড থেকে সরাসরি আলাদাভাবে ডিলিট করুন অথবা টিক দিয়ে একসাথে একাধিক বিভাগ মুছে ফেলুন (ইউজার লগিন অক্ষুণ্ণ থাকবে)।',
+                      'Delete each category individually from its card or check multiple boxes to delete together (user logins remain intact).'
+                    )}
                   </p>
                 </div>
               </div>
@@ -2653,7 +2840,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                           <div className="font-bold text-slate-900 text-xs">{opt.label}</div>
                           <div className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</div>
                           <div className="mt-1 font-mono font-bold text-slate-700 text-[11px]">
-                            মোট রেকর্ড: {opt.count} টি
+                            {tr(`মোট রেকর্ড: ${opt.count} টি`, `Total Records: ${opt.count}`)}
                           </div>
                         </div>
                         <input
@@ -2671,16 +2858,19 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                           onClick={() =>
                             openConfirmDeleteModal(
                               { kind: 'collections', targets: [opt.key] },
-                              `⚠️ সতর্কতা! আপনি কি নিশ্চিত?`,
-                              `${opt.label} — মোট ${opt.count} টি রেকর্ড`,
-                              `সাবধান! আপনি "${opt.label}" বিভাগের সকল (${opt.count} টি) ডাটা স্থায়ীভাবে মুছে ফেলতে যাচ্ছেন। ডিলিট করলে এই তথ্য আর ফিরিয়ে আনা যাবে না (Are you sure?)।`,
-                              'হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন'
+                              tr('⚠️ সতর্কতা! আপনি কি নিশ্চিত?', '⚠️ Warning! Are you sure?'),
+                              tr(`${opt.label} — মোট ${opt.count} টি রেকর্ড`, `${opt.label} — ${opt.count} records`),
+                              tr(
+                                `সাবধান! আপনি "${opt.label}" বিভাগের সকল (${opt.count} টি) ডাটা স্থায়ীভাবে মুছে ফেলতে যাচ্ছেন। ডিলিট করলে এই তথ্য আর ফিরিয়ে আনা যাবে না (Are you sure?)।`,
+                                `Caution! You are about to permanently delete all (${opt.count}) records in "${opt.label}". This cannot be undone. Are you sure?`
+                              ),
+                              tr('হ্যাঁ, আমি নিশ্চিত — ডিলেট করুন', 'Yes, I am sure — Delete')
                             )
                           }
                           className="px-2.5 py-1 bg-rose-100 hover:bg-rose-700 text-rose-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed border border-rose-300 rounded font-bold text-[11px] transition cursor-pointer inline-flex items-center gap-1"
                         >
                           <Trash2 className="w-3 h-3" />
-                          আলাদা ডিলেট ({opt.count})
+                          {tr('আলাদা ডিলেট', 'Delete Only')} ({opt.count})
                         </button>
                       </div>
                     </div>
@@ -2699,16 +2889,19 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                       .join(', ');
                     openConfirmDeleteModal(
                       { kind: 'collections', targets: selectedDeleteTargets },
-                      '⚠️ সতর্কতা! নির্বাচিত ডাটা স্থায়ীভাবে মুছে ফেলুন',
-                      `নির্বাচিত ${selectedDeleteTargets.length} টি বিভাগ: ${labels}`,
-                      `সাবধান! আপনি নির্বাচিত ${selectedDeleteTargets.length} টি বিভাগের সকল ডাটা স্থায়ীভাবে মুছে ফেলতে যাচ্ছেন। এই কাজটি আর ফিরিয়ে আনা যাবে না (Are you sure?)।`,
-                      'হ্যাঁ, আমি নিশ্চিত — নির্বাচিত ডাটা মুছুন'
+                      tr('⚠️ সতর্কতা! নির্বাচিত ডাটা স্থায়ীভাবে মুছে ফেলুন', '⚠️ Warning! Permanently Delete Selected Data'),
+                      tr(`নির্বাচিত ${selectedDeleteTargets.length} টি বিভাগ: ${labels}`, `Selected ${selectedDeleteTargets.length} categories: ${labels}`),
+                      tr(
+                        `সাবধান! আপনি নির্বাচিত ${selectedDeleteTargets.length} টি বিভাগের সকল ডাটা স্থায়ীভাবে মুছে ফেলতে যাচ্ছেন। এই কাজটি আর ফিরিয়ে আনা যাবে না (Are you sure?)।`,
+                        `Caution! You are about to permanently delete all data in the ${selectedDeleteTargets.length} selected categories. This cannot be undone. Are you sure?`
+                      ),
+                      tr('হ্যাঁ, আমি নিশ্চিত — নির্বাচিত ডাটা মুছুন', 'Yes, I am sure — Delete Selected')
                     );
                   }}
                   className="px-4 py-2.5 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg font-bold cursor-pointer transition flex items-center justify-center gap-2"
                 >
                   <Trash2 className="w-4 h-4" />
-                  নির্বাচিত ডাটা মুছুন ({selectedDeleteTargets.length})
+                  {tr(`নির্বাচিত ডাটা মুছুন (${selectedDeleteTargets.length})`, `Delete Selected (${selectedDeleteTargets.length})`)}
                 </button>
 
                 <button
@@ -2717,16 +2910,22 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   onClick={() =>
                     openConfirmDeleteModal(
                       { kind: 'collections', targets: ['all'] },
-                      '⚠️ চরম সতর্কতা! সম্পূর্ণ ব্যবসার ডাটা মুছুন (Full Data Wipe)',
-                      'সকল চালান, জমা রশিদ, আয়-ব্যয়, স্টক-ইন, ডেলিভারি, ক্রেতা, পণ্য, ডিলার ও SMS লগ',
-                      'সাবধান! এর ফলে সকল চালান, জমা, আয়-ব্যয়, স্টক-ইন, ডেলিভারি চালান, ক্রেতা, পণ্য, ডিলার ও SMS লগ স্থায়ীভাবে মুছে যাবে। শুধুমাত্র ইউজার লগিন একাউন্ট থাকবে। আগে ব্যাকআপ ডাউনলোড করে নেওয়ার পরামর্শ দেওয়া হলো। আপনি কি নিশ্চিত?',
-                      'হ্যাঁ, আমি নিশ্চিত — সব মুছে ফেলুন'
+                      tr('⚠️ চরম সতর্কতা! সম্পূর্ণ ব্যবসার ডাটা মুছুন (Full Data Wipe)', '⚠️ Extreme Warning! Full Business Data Wipe'),
+                      tr(
+                        'সকল চালান, জমা রশিদ, আয়-ব্যয়, স্টক-ইন, ডেলিভারি, ক্রেতা, পণ্য, ডিলার ও SMS লগ',
+                        'All Invoices, Receipts, Income/Expense, Stock-In, Deliveries, Customers, Products, Dealers & SMS Logs'
+                      ),
+                      tr(
+                        'সাবধান! এর ফলে সকল চালান, জমা, আয়-ব্যয়, স্টক-ইন, ডেলিভারি চালান, ক্রেতা, পণ্য, ডিলার ও SMS লগ স্থায়ীভাবে মুছে যাবে। শুধুমাত্র ইউজার লগিন একাউন্ট থাকবে। আগে ব্যাকআপ ডাউনলোড করে নেওয়ার পরামর্শ দেওয়া হলো। আপনি কি নিশ্চিত?',
+                        'Caution! This permanently wipes all invoices, receipts, income/expense, stock-in, deliveries, customers, products, dealers, and SMS logs. Only user accounts remain. Download a backup first. Are you sure?'
+                      ),
+                      tr('হ্যাঁ, আমি নিশ্চিত — সব মুছে ফেলুন', 'Yes, I am sure — Wipe Everything')
                     )
                   }
                   className="px-4 py-2.5 bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white rounded-lg font-bold cursor-pointer transition flex items-center justify-center gap-2"
                 >
                   <AlertTriangle className="w-4 h-4" />
-                  সকল ব্যবসার ডাটা মুছুন (Full Wipe)
+                  {tr('সকল ব্যবসার ডাটা মুছুন (Full Wipe)', 'Wipe All Business Data (Full Wipe)')}
                 </button>
               </div>
             </div>
@@ -2737,10 +2936,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <div>
                   <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                     <Truck className="w-4 h-4 text-amber-600" />
-                    পেন্ডিং চালান ডিলিট ম্যানেজার (Pending Challans) — {pendingChallansList.length} টি
+                    {tr(
+                      `পেন্ডিং চালান ডিলিট ম্যানেজার (Pending Challans) — ${pendingChallansList.length} টি`,
+                      `Pending Challan Delete Manager — ${pendingChallansList.length}`
+                    )}
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    যেসব চালান এখনো সম্পূর্ণ ডেলিভারি হয়নি (পেন্ডিং বা আংশিক ডেলিভারি), সেগুলো এখান থেকে সরাসরি এক-একটি করে ডিলিট করতে পারবেন।
+                    {tr(
+                      'যেসব চালান এখনো সম্পূর্ণ ডেলিভারি হয়নি (পেন্ডিং বা আংশিক ডেলিভারি), সেগুলো এখান থেকে সরাসরি এক-একটি করে ডিলিট করতে পারবেন।',
+                      'Challans not yet fully delivered (pending or partial) can be deleted individually here.'
+                    )}
                   </p>
                 </div>
                 <div className="relative w-full sm:w-64">
@@ -2749,7 +2954,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     type="text"
                     value={pendingChallanSearch}
                     onChange={(e) => setPendingChallanSearch(e.target.value)}
-                    placeholder="চালান নং, গ্রাহক বা ফোন খুঁজুন..."
+                    placeholder={tr('চালান নং, গ্রাহক বা ফোন খুঁজুন...', 'Search challan no, customer or phone...')}
                     className="w-full bg-slate-50 border border-slate-300 rounded pl-8 pr-2 py-1.5 text-slate-800 text-xs"
                   />
                 </div>
@@ -2759,12 +2964,12 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <table className="w-full text-xs text-left border-collapse">
                   <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 sticky top-0">
                     <tr>
-                      <th className="p-2 text-center w-20">চালান নং</th>
-                      <th className="p-2 w-24">তারিখ</th>
-                      <th className="p-2">গ্রাহকের নাম ও মোবাইল</th>
-                      <th className="p-2 text-center w-28">স্ট্যাটাস</th>
-                      <th className="p-2 text-right w-28">অবশিষ্ট বাকি</th>
-                      <th className="p-2 text-center w-24">অ্যাকশন</th>
+                      <th className="p-2 text-center w-20">{tr('চালান নং', 'Challan No')}</th>
+                      <th className="p-2 w-24">{tr('তারিখ', 'Date')}</th>
+                      <th className="p-2">{tr('গ্রাহকের নাম ও মোবাইল', 'Customer Name & Mobile')}</th>
+                      <th className="p-2 text-center w-28">{tr('স্ট্যাটাস', 'Status')}</th>
+                      <th className="p-2 text-right w-28">{tr('অবশিষ্ট বাকি', 'Remaining')}</th>
+                      <th className="p-2 text-center w-24">{tr('অ্যাকশন', 'Action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -2781,11 +2986,11 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                           <td className="p-2 text-center">
                             {st.status === 'partial' ? (
                               <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">
-                                আংশিক ডেলিভারি
+                                {tr('আংশিক ডেলিভারি', 'Partial Delivery')}
                               </span>
                             ) : (
                               <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-bold">
-                                পেন্ডিং
+                                {tr('পেন্ডিং', 'Pending')}
                               </span>
                             )}
                           </td>
@@ -2799,7 +3004,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                               className="px-2.5 py-1 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 rounded font-bold transition cursor-pointer inline-flex items-center gap-1"
                             >
                               <Trash2 className="w-3 h-3" />
-                              ডিলিট
+                              {tr('ডিলিট', 'Delete')}
                             </button>
                           </td>
                         </tr>
@@ -2808,7 +3013,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     {pendingChallansList.length === 0 && (
                       <tr>
                         <td colSpan={6} className="p-6 text-center text-slate-400">
-                          কোনো পেন্ডিং চালান নেই
+                          {tr('কোনো পেন্ডিং চালান নেই', 'No pending challans')}
                         </td>
                       </tr>
                     )}
@@ -2823,10 +3028,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 <div>
                   <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                     <FileText className="w-4 h-4 text-indigo-700" />
-                    ডেলিভারি চালান ইতিহাস ডিলিট ম্যানেজার (Delivery Challans History) — {deliveryChallansHistoryList.length} টি
+                    {tr(
+                      `ডেলিভারি চালান ইতিহাস ডিলিট ম্যানেজার (Delivery Challans History) — ${deliveryChallansHistoryList.length} টি`,
+                      `Delivery Challan History Delete Manager — ${deliveryChallansHistoryList.length}`
+                    )}
                   </h3>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    ইতিপূর্বে ডেলিভারি হওয়া চালানগুলোর ইতিহাস এখান থেকে এক-একটি করে ডিলিট করতে পারবেন (ডিলিট করলে পণ্যের স্টক ও ইনভয়েস স্ট্যাটাস স্বয়ংক্রিয়ভাবে সমন্বয় হবে)।
+                    {tr(
+                      'ইতিপূর্বে ডেলিভারি হওয়া চালানগুলোর ইতিহাস এখান থেকে এক-একটি করে ডিলিট করতে পারবেন (ডিলিট করলে পণ্যের স্টক ও ইনভয়েস স্ট্যাটাস স্বয়ংক্রিয়ভাবে সমন্বয় হবে)।',
+                      'Previously delivered challans can be deleted individually here (product stock and invoice status auto-adjust).'
+                    )}
                   </p>
                 </div>
                 <div className="relative w-full sm:w-64">
@@ -2835,7 +3046,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     type="text"
                     value={deliveryHistorySearch}
                     onChange={(e) => setDeliveryHistorySearch(e.target.value)}
-                    placeholder="চালান নং, ইনভয়েস, গ্রাহক বা গাড়ি..."
+                    placeholder={tr('চালান নং, ইনভয়েস, গ্রাহক বা গাড়ি...', 'Search challan, invoice, customer or vehicle...')}
                     className="w-full bg-slate-50 border border-slate-300 rounded pl-8 pr-2 py-1.5 text-slate-800 text-xs"
                   />
                 </div>
@@ -2847,10 +3058,10 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     <tr>
                       <th className="p-2 text-center w-28">Challan No</th>
                       <th className="p-2 text-center w-20">Invoice</th>
-                      <th className="p-2 w-28">তারিখ</th>
-                      <th className="p-2">গ্রাহকের নাম ও গাড়ি</th>
-                      <th className="p-2 text-right w-32">ডেলিভারি পরিমাণ</th>
-                      <th className="p-2 text-center w-24">অ্যাকশন</th>
+                      <th className="p-2 w-28">{tr('তারিখ', 'Date')}</th>
+                      <th className="p-2">{tr('গ্রাহকের নাম ও গাড়ি', 'Customer Name & Vehicle')}</th>
+                      <th className="p-2 text-right w-32">{tr('ডেলিভারি পরিমাণ', 'Delivery Qty')}</th>
+                      <th className="p-2 text-center w-24">{tr('অ্যাকশন', 'Action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -2868,7 +3079,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                           <td className="p-2 text-center font-mono font-bold text-slate-700">
                             {ch.outType === 'manual' || ch.invoiceNo === 0 ? (
                               <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">
-                                ম্যানুয়াল আউট
+                                {tr('ম্যানুয়াল আউট', 'Manual Out')}
                               </span>
                             ) : (
                               `#${ch.invoiceNo}`
@@ -2892,7 +3103,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                               className="px-2.5 py-1 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 rounded font-bold transition cursor-pointer inline-flex items-center gap-1"
                             >
                               <Trash2 className="w-3 h-3" />
-                              ডিলিট
+                              {tr('ডিলিট', 'Delete')}
                             </button>
                           </td>
                         </tr>
@@ -2901,7 +3112,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                     {deliveryChallansHistoryList.length === 0 && (
                       <tr>
                         <td colSpan={6} className="p-6 text-center text-slate-400">
-                          কোনো ডেলিভারি চালান ইতিহাস নেই
+                          {tr('কোনো ডেলিভারি চালান ইতিহাস নেই', 'No delivery challan history')}
                         </td>
                       </tr>
                     )}
@@ -2943,7 +3154,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
             <div className="p-4 space-y-3">
               {deleteConfirmModal.targetSummary && (
                 <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5 text-rose-950 font-bold">
-                  টার্গেট: {deleteConfirmModal.targetSummary}
+                  {tr('টার্গেট:', 'Target:')} {deleteConfirmModal.targetSummary}
                 </div>
               )}
 
@@ -2954,7 +3165,10 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
               <div className="bg-amber-50 border border-amber-300 rounded p-2.5 text-[11px] text-amber-900 font-semibold flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span>
-                  সতর্কবার্তা (Warning): ডিলিট বা রিসেট করার আগে প্রয়োজনে উপরের বাটন থেকে ব্যাকআপ (JSON) ডাউনলোড করে রাখুন। একবার মুছে ফেললে ডাটা আর ফেরত পাওয়া যাবে না।
+                  {tr(
+                    'সতর্কবার্তা (Warning): ডিলিট বা রিসেট করার আগে প্রয়োজনে উপরের বাটন থেকে ব্যাকআপ (JSON) ডাউনলোড করে রাখুন। একবার মুছে ফেললে ডাটা আর ফেরত পাওয়া যাবে না।',
+                    'Warning: Download a JSON backup before deleting or resetting if needed. Once deleted, data cannot be recovered.'
+                  )}
                 </span>
               </div>
 
@@ -2973,7 +3187,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   }
                   className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer transition"
                 >
-                  বাতিল করুন
+                  {tr('বাতিল করুন', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -2983,8 +3197,8 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   {isDataBusy
-                    ? 'প্রসেস হচ্ছে...'
-                    : deleteConfirmModal.confirmBtnText || 'হ্যাঁ, আমি নিশ্চিত — স্থায়ীভাবে মুছে ফেলুন'}
+                    ? tr('প্রসেস হচ্ছে...', 'Processing...')
+                    : deleteConfirmModal.confirmBtnText || tr('হ্যাঁ, আমি নিশ্চিত — স্থায়ীভাবে মুছে ফেলুন', 'Yes, I am sure — Permanently Delete')}
                 </button>
               </div>
             </div>
@@ -2999,7 +3213,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
             <div className="bg-rose-900 text-white px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-300" />
-                <h3 className="font-bold text-sm">পেন্ডিং চালান ডিলিট নিশ্চিতকরণ</h3>
+                <h3 className="font-bold text-sm">{tr('পেন্ডিং চালান ডিলিট নিশ্চিতকরণ', 'Confirm Pending Challan Delete')}</h3>
               </div>
               <button
                 type="button"
@@ -3012,11 +3226,15 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
 
             <div className="p-4 space-y-3">
               <p className="text-slate-700 leading-relaxed font-medium">
-                আপনি কি নিশ্চিতভাবে পেন্ডিং চালান <strong>#{pendingChallanDeleteTarget.no}</strong> (গ্রাহক:{' '}
-                <strong>{pendingChallanDeleteTarget.custName}</strong>) স্থায়ীভাবে মুছে ফেলতে চান?
+                {tr('আপনি কি নিশ্চিতভাবে পেন্ডিং চালান', 'Are you sure you want to permanently delete pending challan')}{' '}
+                <strong>#{pendingChallanDeleteTarget.no}</strong> ({tr('গ্রাহক:', 'Customer:')}{' '}
+                <strong>{pendingChallanDeleteTarget.custName}</strong>) {tr('স্থায়ীভাবে মুছে ফেলতে চান?', '?')}
               </p>
               <div className="bg-amber-50 border border-amber-200 rounded p-2.5 text-[11px] text-amber-900">
-                সতর্কতা: এটি ডিলিট করলে সংশ্লিষ্ট চালান এবং এর সাথে যুক্ত পেন্ডিং ডেলিভারি রেকর্ড স্থায়ীভাবে মুছে যাবে।
+                {tr(
+                  'সতর্কতা: এটি ডিলিট করলে সংশ্লিষ্ট চালান এবং এর সাথে যুক্ত পেন্ডিং ডেলিভারি রেকর্ড স্থায়ীভাবে মুছে যাবে।',
+                  'Warning: Deleting this will permanently remove the invoice and its pending delivery records.'
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
@@ -3025,7 +3243,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   onClick={() => setPendingChallanDeleteTarget(null)}
                   className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer transition"
                 >
-                  বাতিল করুন
+                  {tr('বাতিল করুন', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -3033,7 +3251,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   className="px-4 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন
+                  {tr('হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন', 'Yes, Delete Permanently')}
                 </button>
               </div>
             </div>
@@ -3048,7 +3266,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
             <div className="bg-rose-900 text-white px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-300" />
-                <h3 className="font-bold text-sm">ডেলিভারি চালান ইতিহাস ডিলিট নিশ্চিতকরণ</h3>
+                <h3 className="font-bold text-sm">{tr('ডেলিভারি চালান ইতিহাস ডিলিট নিশ্চিতকরণ', 'Confirm Delivery History Delete')}</h3>
               </div>
               <button
                 type="button"
@@ -3061,12 +3279,17 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
 
             <div className="p-4 space-y-3">
               <p className="text-slate-700 leading-relaxed font-medium">
-                আপনি কি নিশ্চিতভাবে ডেলিভারি চালান <strong>{deliveryHistoryDeleteTarget.challanNo}</strong> (ইনভয়েস{' '}
-                <strong>#{deliveryHistoryDeleteTarget.invoiceNo}</strong>, গ্রাহক:{' '}
-                <strong>{deliveryHistoryDeleteTarget.custName}</strong>) ইতিহাস থেকে স্থায়ীভাবে মুছে ফেলতে চান?
+                {tr('আপনি কি নিশ্চিতভাবে ডেলিভারি চালান', 'Are you sure you want to permanently delete delivery challan')}{' '}
+                <strong>{deliveryHistoryDeleteTarget.challanNo}</strong> ({tr('ইনভয়েস', 'Invoice')}{' '}
+                <strong>#{deliveryHistoryDeleteTarget.invoiceNo}</strong>, {tr('গ্রাহক:', 'Customer:')}{' '}
+                <strong>{deliveryHistoryDeleteTarget.custName}</strong>){' '}
+                {tr('ইতিহাস থেকে স্থায়ীভাবে মুছে ফেলতে চান?', 'from history?')}
               </p>
               <div className="bg-amber-50 border border-amber-200 rounded p-2.5 text-[11px] text-amber-900">
-                সতর্কতা: এটি মুছে ফেললে এই চালানের ডেলিভারি করা পণ্যের স্টক পুনরায় গোডাউন স্টকে যোগ হবে এবং ইনভয়েসের ডেলিভারি স্ট্যাটাস আপডেট হবে।
+                {tr(
+                  'সতর্কতা: এটি মুছে ফেললে এই চালানের ডেলিভারি করা পণ্যের স্টক পুনরায় গোডাউন স্টকে যোগ হবে এবং ইনভয়েসের ডেলিভারি স্ট্যাটাস আপডেট হবে।',
+                  'Warning: Deleting this restores the dispatched quantities back to inventory stock and updates the invoice delivery status.'
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
@@ -3075,7 +3298,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   onClick={() => setDeliveryHistoryDeleteTarget(null)}
                   className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer transition"
                 >
-                  বাতিল করুন
+                  {tr('বাতিল করুন', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -3083,7 +3306,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   className="px-4 py-2 bg-rose-700 hover:bg-rose-600 text-white rounded font-bold cursor-pointer transition flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন
+                  {tr('হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন', 'Yes, Delete Permanently')}
                 </button>
               </div>
             </div>
@@ -3098,7 +3321,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
             <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <Edit2 className="w-4 h-4 text-amber-400" />
-                <h3 className="font-bold text-sm">ডিল একযোগে রিনেম করুন</h3>
+                <h3 className="font-bold text-sm">{tr('ডিল একযোগে রিনেম করুন', 'Batch Rename Deal')}</h3>
               </div>
               <button
                 onClick={() => setRenameModalOpen(false)}
@@ -3110,11 +3333,16 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
 
             <div className="p-4 space-y-3">
               <p className="text-slate-600">
-                আপনি <strong>"{targetDealForRename.name}"</strong> ডিলটির নাম পরিবর্তন করতে যাচ্ছেন। এর ফলে সমস্ত পূর্বের চালানে স্বয়ংক্রিয়ভাবে নতুন নামটি বসে যাবে।
+                {tr('আপনি', 'You are about to rename')}{' '}
+                <strong>"{targetDealForRename.name}"</strong>{' '}
+                {tr(
+                  'ডিলটির নাম পরিবর্তন করতে যাচ্ছেন। এর ফলে সমস্ত পূর্বের চালানে স্বয়ংক্রিয়ভাবে নতুন নামটি বসে যাবে।',
+                  '. All previous invoices with this deal will automatically update to the new name.'
+                )}
               </p>
 
               <div>
-                <label className="block text-slate-700 font-bold mb-1">নতুন ডিলের নাম:</label>
+                <label className="block text-slate-700 font-bold mb-1">{tr('নতুন ডিলের নাম:', 'New Deal Name:')}</label>
                 <input
                   type="text"
                   value={newDealBatchName}
@@ -3129,7 +3357,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   onClick={() => setRenameModalOpen(false)}
                   className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold transition"
                 >
-                  বাতিল
+                  {tr('বাতিল', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -3137,7 +3365,7 @@ export const AdminControlView: React.FC<AdminControlViewProps> = ({
                   className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded font-bold transition shadow-xs flex items-center gap-1.5"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  সকল চালানে পরিবর্তন প্রয়োগ করুন
+                  {tr('সকল চালানে পরিবর্তন প্রয়োগ করুন', 'Apply Changes to All Invoices')}
                 </button>
               </div>
             </div>

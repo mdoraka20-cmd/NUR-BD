@@ -20,6 +20,7 @@ import {
   SMS_TEMPLATE_PLACEHOLDERS,
   getSmsMetrics,
 } from '../utils/smsUtils';
+import { useLanguage } from '../contexts/LanguageContext';
 import {
   Power,
   ShieldCheck,
@@ -48,15 +49,6 @@ interface AdminSmsApiPanelProps {
   onOpenSmsCenter?: () => void;
 }
 
-const ENV_SNIPPETS: Record<SmsProviderId, string> = {
-  sandbox: `# Sandbox Test Mode (কোনো API Key প্রয়োজন নেই)\nSMS_PROVIDER=sandbox\nSMS_SENDER_ID=DEMOTILES\nSMS_DEFAULT_RATE=0.35`,
-  bulksmsbd: `SMS_PROVIDER=bulksmsbd\nBULKSMSBD_API_KEY=your_bulksmsbd_api_key\nBULKSMSBD_SENDER_ID=your_approved_sender_id\nSMS_DEFAULT_RATE=0.35`,
-  greenweb: `SMS_PROVIDER=greenweb\nGREENWEB_TOKEN=your_greenweb_token\nSMS_SENDER_ID=DEMOTILES\nSMS_DEFAULT_RATE=0.35`,
-  sslwireless: `SMS_PROVIDER=sslwireless\nSSL_WIRELESS_API_TOKEN=your_ssl_api_token\nSSL_WIRELESS_SID=your_ssl_sid\nSMS_DEFAULT_RATE=0.35`,
-  twilio: `SMS_PROVIDER=twilio\nTWILIO_ACCOUNT_SID=ACxxxxxxxx\nTWILIO_AUTH_TOKEN=your_auth_token\nTWILIO_FROM_NUMBER=+1XXXXXXXXXX\nSMS_DEFAULT_RATE=0.35`,
-  custom_webhook: `SMS_PROVIDER=custom_webhook\nCUSTOM_SMS_API_KEY=your_gateway_secret_key\nCUSTOM_SMS_API_URL=https://api.example.com/sms/send\nCUSTOM_SMS_BALANCE_URL=https://api.example.com/sms/balance\nCUSTOM_SMS_AUTH_HEADER=Authorization`,
-};
-
 export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
   currentUser,
   shop,
@@ -65,6 +57,16 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
   onSmsLogsUpdated,
   onOpenSmsCenter,
 }) => {
+  const { lang, tr } = useLanguage();
+  const ENV_SNIPPETS: Record<SmsProviderId, string> = {
+    sandbox: `# ${tr('Sandbox Test Mode (কোনো API Key প্রয়োজন নেই)', 'Sandbox Test Mode (No API Key required)')}\nSMS_PROVIDER=sandbox\nSMS_SENDER_ID=DEMOTILES\nSMS_DEFAULT_RATE=0.35`,
+    bulksmsbd: `SMS_PROVIDER=bulksmsbd\nBULKSMSBD_API_KEY=your_bulksmsbd_api_key\nBULKSMSBD_SENDER_ID=your_approved_sender_id\nSMS_DEFAULT_RATE=0.35`,
+    greenweb: `SMS_PROVIDER=greenweb\nGREENWEB_TOKEN=your_greenweb_token\nSMS_SENDER_ID=DEMOTILES\nSMS_DEFAULT_RATE=0.35`,
+    sslwireless: `SMS_PROVIDER=sslwireless\nSSL_WIRELESS_API_TOKEN=your_ssl_api_token\nSSL_WIRELESS_SID=your_ssl_sid\nSMS_DEFAULT_RATE=0.35`,
+    twilio: `SMS_PROVIDER=twilio\nTWILIO_ACCOUNT_SID=ACxxxxxxxx\nTWILIO_AUTH_TOKEN=your_auth_token\nTWILIO_FROM_NUMBER=+1XXXXXXXXXX\nSMS_DEFAULT_RATE=0.35`,
+    custom_webhook: `SMS_PROVIDER=custom_webhook\nCUSTOM_SMS_API_KEY=your_gateway_secret_key\nCUSTOM_SMS_API_URL=https://api.example.com/sms/send\nCUSTOM_SMS_BALANCE_URL=https://api.example.com/sms/balance\nCUSTOM_SMS_AUTH_HEADER=Authorization`,
+  };
+
   const activeSettings = propSmsSettings || StorageService.getSmsSettings();
   const [draft, setDraft] = useState<SmsGatewaySettings>(activeSettings);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -76,7 +78,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
   // Admin Test SMS State
   const [testPhone, setTestPhone] = useState('');
   const [testMessage, setTestMessage] = useState(
-    `প্রিয় গ্রাহক, এটি ${shop?.name || 'Demo Tiles and Fittings'} থেকে একটি টেস্ট SMS। বাংলা Unicode সাপোর্ট সক্রিয় আছে।`
+    lang === 'en'
+      ? `Dear Customer, this is a test SMS from ${shop?.name || 'Demo Tiles and Fittings'}. Unicode Bangla & English support active.`
+      : `প্রিয় গ্রাহক, এটি ${shop?.name || 'Demo Tiles and Fittings'} থেকে একটি টেস্ট SMS। বাংলা Unicode সাপোর্ট সক্রিয় আছে।`
   );
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [testResultLog, setTestResultLog] = useState<SmsLog | null>(null);
@@ -118,7 +122,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
       customApiUrl: next.customApiUrl?.trim() || '',
       customBalanceUrl: next.customBalanceUrl?.trim() || '',
       customAuthHeader: next.customAuthHeader?.trim() || 'Authorization',
-      updatedAt: new Date().toLocaleString('bn-BD'),
+      updatedAt: new Date().toLocaleString(lang === 'en' ? 'en-US' : 'bn-BD'),
       updatedBy: currentUser.name,
     };
 
@@ -139,8 +143,14 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
     persistSettings(
       updated,
       nextEnabled
-        ? '✅ SMS সিস্টেম চালু (ON) করা হয়েছে — সব ইউজার ও ডিভাইসে সক্রিয়!'
-        : '⚠️ SMS সিস্টেম বন্ধ (OFF) করা হয়েছে — এখন কোনো SMS যাবে না।'
+        ? tr(
+            '✅ SMS সিস্টেম চালু (ON) করা হয়েছে — সব ইউজার ও ডিভাইসে সক্রিয়!',
+            '✅ SMS system enabled (ON) — active across all users & devices!'
+          )
+        : tr(
+            '⚠️ SMS সিস্টেম বন্ধ (OFF) করা হয়েছে — এখন কোনো SMS যাবে না।',
+            '⚠️ SMS system disabled (OFF) — no SMS will be sent.'
+          )
     );
   };
 
@@ -151,21 +161,26 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
       if (!/^https?:\/\//i.test(raw)) {
         setStatusMsg({
           type: 'error',
-          text: 'Custom API URL অবশ্যই https:// অথবা http:// দিয়ে শুরু হতে হবে।',
+          text: tr(
+            'Custom API URL অবশ্যই https:// অথবা http:// দিয়ে শুরু হতে হবে।',
+            'Custom API URL must start with https:// or http://.'
+          ),
         });
         return;
       }
     }
     persistSettings(
       draft,
-      '✅ SMS API গেটওয়ে সেটিংস সংরক্ষণ হয়ে ক্লাউড ও সকল ডিভাইসে সিঙ্ক হয়েছে!'
+      tr(
+        '✅ SMS API গেটওয়ে সেটিংস সংরক্ষণ হয়ে ক্লাউড ও সকল ডিভাইসে সিঙ্ক হয়েছে!',
+        '✅ SMS API gateway settings saved and synced to cloud!'
+      )
     );
   };
 
   const handleCheckBalance = async () => {
     setIsCheckingBalance(true);
     try {
-      // Save draft URL first in memory check or sync settings cleanly
       const resp = await fetch('/api/sms/balance', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -183,7 +198,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
         provider: draft.activeProvider,
         providerName: draft.activeProvider,
         configured: false,
-        balanceText: 'সার্ভার সংযোগ ব্যর্থ',
+        balanceText: tr('সার্ভার সংযোগ ব্যর্থ', 'Server connection failed'),
         checkedAt: new Date().toISOString(),
       });
     } finally {
@@ -197,10 +212,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
     setIsSendingTest(true);
     setTestResultLog(null);
 
-    // Ensure current draft config is saved before testing so backend uses exact selected provider/settings
     StorageService.saveSmsSettings({
       ...draft,
-      updatedAt: new Date().toLocaleString('bn-BD'),
+      updatedAt: new Date().toLocaleString(lang === 'en' ? 'en-US' : 'bn-BD'),
       updatedBy: currentUser.name,
     });
 
@@ -226,7 +240,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
   const handleSaveTemplate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!tplName.trim() || !tplBody.trim()) {
-      setTplMsg('টেমপ্লেটের নাম ও মেসেজ দিন।');
+      setTplMsg(tr('টেমপ্লেটের নাম ও মেসেজ দিন।', 'Enter template name and message.'));
       return;
     }
     let nextTemplates: SmsTemplate[];
@@ -236,7 +250,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
           ? { ...t, name: tplName.trim(), triggerType: tplTrigger, language: tplLang, body: tplBody.trim() }
           : t
       );
-      setTplMsg('টেমপ্লেট আপডেট হয়েছে!');
+      setTplMsg(tr('টেমপ্লেট আপডেট হয়েছে!', 'Template updated!'));
     } else {
       const created: SmsTemplate = {
         id: `tpl_${Date.now()}`,
@@ -246,9 +260,12 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
         body: tplBody.trim(),
       };
       nextTemplates = [...draft.templates, created];
-      setTplMsg('নতুন টেমপ্লেট সংরক্ষিত হয়েছে!');
+      setTplMsg(tr('নতুন টেমপ্লেট সংরক্ষিত হয়েছে!', 'New template saved!'));
     }
-    persistSettings({ ...draft, templates: nextTemplates }, '✅ SMS টেমপ্লেট আপডেট ও সিঙ্ক হয়েছে!');
+    persistSettings(
+      { ...draft, templates: nextTemplates },
+      tr('✅ SMS টেমপ্লেট আপডেট ও সিঙ্ক হয়েছে!', '✅ SMS template updated & synced!')
+    );
     setEditingTplId(null);
     setTplName('');
     setTplBody('');
@@ -274,10 +291,13 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
         <div>
           <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
             <Server className="w-4 h-4 text-sky-700" />
-            এডমিন SMS ও API গেটওয়ে কন্ট্রোল (Central SMS API Setup)
+            {tr('এডমিন SMS ও API গেটওয়ে কন্ট্রোল (Central SMS API Setup)', 'Admin SMS & API Gateway Control')}
           </h3>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            এখান থেকেই পুরো অ্যাপের SMS API চালু/বন্ধ, গেটওয়ে প্রোভাইডার পরিবর্তন, Sender ID, রেট, ব্যালেন্স ও টেস্ট SMS নিয়ন্ত্রণ করুন।
+            {tr(
+              'এখান থেকেই পুরো অ্যাপের SMS API চালু/বন্ধ, গেটওয়ে প্রোভাইডার পরিবর্তন, Sender ID, রেট, ব্যালেন্স ও টেস্ট SMS নিয়ন্ত্রণ করুন।',
+              'Control global SMS API ON/OFF, gateway provider, Sender ID, rate, balance & test SMS from here.'
+            )}
           </p>
         </div>
 
@@ -289,7 +309,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
               className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              SMS ইতিহাস ও রিপোর্ট
+              {tr('SMS ইতিহাস ও রিপোর্ট', 'SMS History & Reports')}
             </button>
           )}
           <button
@@ -302,7 +322,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
             }`}
           >
             <Power className="w-4 h-4" />
-            <span>{draft.smsEnabled ? 'SMS সিস্টেম চালু (ON)' : 'SMS সিস্টেম বন্ধ (OFF)'}</span>
+            <span>{draft.smsEnabled ? tr('SMS সিস্টেম চালু (ON)', 'SMS System ON') : tr('SMS সিস্টেম বন্ধ (OFF)', 'SMS System OFF')}</span>
           </button>
         </div>
       </div>
@@ -333,11 +353,11 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
           <div className="flex items-center justify-between pb-2 border-b border-slate-200">
             <h4 className="font-bold text-slate-800 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-700" />
-              API প্রোভাইডার ও গেটওয়ে কনফিগারেশন
+              {tr('API প্রোভাইডার ও গেটওয়ে কনফিগারেশন', 'API Provider & Gateway Configuration')}
             </h4>
             {draft.updatedAt && (
               <span className="text-[10px] text-slate-500">
-                আপডেট: {draft.updatedAt} ({draft.updatedBy || 'Admin'})
+                {tr('আপডেট:', 'Updated:')} {draft.updatedAt} ({draft.updatedBy || 'Admin'})
               </span>
             )}
           </div>
@@ -345,7 +365,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
           <form onSubmit={handleSaveApiConfig} className="space-y-3">
             <div>
               <label className="block text-slate-700 font-bold mb-1">
-                সক্রিয় SMS গেটওয়ে প্রোভাইডার নির্বাচন করুন:
+                {tr('সক্রিয় SMS গেটওয়ে প্রোভাইডার নির্বাচন করুন:', 'Select Active SMS Gateway Provider:')}
               </label>
               <select
                 value={draft.activeProvider}
@@ -358,15 +378,15 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 className="w-full bg-slate-50 border border-slate-300 rounded-md px-3 py-2 font-bold text-slate-900 focus:bg-white focus:border-sky-600 focus:outline-hidden"
               >
                 {(gatewayStatus?.providers || [
-                  { id: 'sandbox', name: 'Sandbox Test Gateway (সিমুলেশন)', configured: true },
-                  { id: 'bulksmsbd', name: 'BulkSMSBD (বাংলাদেশ)', configured: false },
-                  { id: 'greenweb', name: 'GreenWeb BD SMS (গ্রিনওয়েব)', configured: false },
-                  { id: 'sslwireless', name: 'SSL Wireless (এসএসএল ওয়্যারলেস)', configured: false },
+                  { id: 'sandbox', name: 'Sandbox Test Gateway (Simulation)', configured: true },
+                  { id: 'bulksmsbd', name: 'BulkSMSBD (Bangladesh)', configured: false },
+                  { id: 'greenweb', name: 'GreenWeb BD SMS', configured: false },
+                  { id: 'sslwireless', name: 'SSL Wireless', configured: false },
                   { id: 'twilio', name: 'Twilio SMS (International)', configured: false },
                   { id: 'custom_webhook', name: 'Custom REST API Gateway', configured: false },
                 ]).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} — {p.configured ? 'ENV Ready ✓' : '.env Key প্রয়োজন'}
+                    {p.name} — {p.configured ? 'ENV Ready ✓' : tr('.env Key প্রয়োজন', 'Needs .env Key')}
                   </option>
                 ))}
               </select>
@@ -384,7 +404,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 font-bold mb-1">প্রতি SMS খরচ (৳ Rate):</label>
+                <label className="block text-slate-700 font-bold mb-1">
+                  {tr('প্রতি SMS খরচ (৳ Rate):', 'Cost Per SMS (৳ Rate):')}
+                </label>
                 <input
                   type="number"
                   step="0.01"
@@ -395,7 +417,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 font-bold mb-1">ডুপ্লিকেট বিরতি (মিনিট):</label>
+                <label className="block text-slate-700 font-bold mb-1">
+                  {tr('ডুপ্লিকেট বিরতি (মিনিট):', 'Duplicate Window (Mins):')}
+                </label>
                 <input
                   type="number"
                   min="0"
@@ -426,7 +450,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 font-semibold mb-1">Balance Check URL (ঐচ্ছিক):</label>
+                    <label className="block text-slate-700 font-semibold mb-1">
+                      {tr('Balance Check URL (ঐচ্ছিক):', 'Balance Check URL (Optional):')}
+                    </label>
                     <input
                       type="url"
                       value={draft.customBalanceUrl || ''}
@@ -441,13 +467,18 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                       type="text"
                       value={draft.customAuthHeader || 'Authorization'}
                       onChange={(e) => setDraft((prev) => ({ ...prev, customAuthHeader: e.target.value }))}
-                      placeholder="Authorization বা x-api-key"
+                      placeholder={tr('Authorization বা x-api-key', 'Authorization or x-api-key')}
                       className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-xs"
                     />
                   </div>
                 </div>
                 <p className="text-[10px] text-sky-800">
-                  নিরাপত্তার জন্য API Key এই পেজে সেভ হয় না — সার্ভারের <code>.env</code> ফাইলে <code>CUSTOM_SMS_API_KEY</code> হিসেবে রাখুন।
+                  {tr(
+                    'নিরাপত্তার জন্য API Key এই পেজে সেভ হয় না — সার্ভারের ',
+                    'For security, the API Key is not saved on this page — keep it in server '
+                  )}
+                  <code>.env</code> {tr('ফাইলে', 'file as')} <code>CUSTOM_SMS_API_KEY</code>{' '}
+                  {tr('হিসেবে রাখুন।', '.')}
                 </p>
               </div>
             )}
@@ -462,7 +493,12 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                   }
                   className="w-4 h-4 accent-emerald-700"
                 />
-                <span>SMS পাঠানোর আগে গ্রাহকের সম্মতি (Consent) বাধ্যতামূলক করুন</span>
+                <span>
+                  {tr(
+                    'SMS পাঠানোর আগে গ্রাহকের সম্মতি (Consent) বাধ্যতামূলক করুন',
+                    'Require customer consent before sending SMS'
+                  )}
+                </span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer font-semibold text-slate-800">
@@ -474,7 +510,12 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                   }
                   className="w-4 h-4 accent-emerald-700"
                 />
-                <span>প্রতিটি SMS-এর শেষে Opt-Out নির্দেশনা ("[SMS বন্ধ করতে STOP জানান]") যুক্ত করুন</span>
+                <span>
+                  {tr(
+                    'প্রতিটি SMS-এর শেষে Opt-Out নির্দেশনা ("[SMS বন্ধ করতে STOP জানান]") যুক্ত করুন',
+                    'Append Opt-Out instructions ("[Reply STOP to unsubscribe]") at end of SMS'
+                  )}
+                </span>
               </label>
             </div>
 
@@ -484,7 +525,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 className="px-5 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-md font-bold cursor-pointer transition shadow-xs flex items-center gap-1.5"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                API সেটিংস সংরক্ষণ ও সিঙ্ক করুন
+                {tr('API সেটিংস সংরক্ষণ ও সিঙ্ক করুন', 'Save & Sync API Settings')}
               </button>
               <button
                 type="button"
@@ -493,7 +534,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 className="px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white rounded-md font-bold cursor-pointer transition flex items-center gap-1.5"
               >
                 <Wallet className="w-3.5 h-3.5" />
-                {isCheckingBalance ? 'ব্যালেন্স চেক হচ্ছে...' : 'লাইভ ব্যালেন্স চেক'}
+                {isCheckingBalance ? tr('ব্যালেন্স চেক হচ্ছে...', 'Checking balance...') : tr('লাইভ ব্যালেন্স চেক', 'Check Live Balance')}
               </button>
             </div>
 
@@ -525,13 +566,13 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-amber-600" />
-                সার্ভার Environment ও API Key স্ট্যাটাস
+                {tr('সার্ভার Environment ও API Key স্ট্যাটাস', 'Server Environment & API Key Status')}
               </h4>
               <button
                 type="button"
                 onClick={loadGatewayStatus}
                 className="p-1 text-slate-600 hover:text-slate-900 border border-slate-300 rounded cursor-pointer"
-                title="সার্ভার স্ট্যাটাস রিফ্রেশ করুন"
+                title={tr('সার্ভার স্ট্যাটাস রিফ্রেশ করুন', 'Refresh server status')}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
@@ -539,7 +580,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
 
             <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
               <div>
-                <div className="text-[11px] text-slate-500">নির্বাচিত প্রোভাইডার:</div>
+                <div className="text-[11px] text-slate-500">{tr('নির্বাচিত প্রোভাইডার:', 'Selected Provider:')}</div>
                 <div className="font-bold text-slate-900">
                   {selectedProviderStatus?.name || draft.activeProvider}
                 </div>
@@ -551,13 +592,16 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                     : 'bg-amber-100 text-amber-900 border-amber-300'
                 }`}
               >
-                {selectedProviderStatus?.configured ? 'ENV Ready ✓' : '.env Key প্রয়োজন'}
+                {selectedProviderStatus?.configured ? 'ENV Ready ✓' : tr('.env Key প্রয়োজন', 'Needs .env Key')}
               </span>
             </div>
 
             <div className="text-[11px] text-slate-600 leading-relaxed">
-              নিরাপত্তা নীতিমালা অনুযায়ী কোনো গোপন API Key ব্রাউজার বা ডাটাবেসে সংরক্ষণ করা হয় না। প্রোভাইডারের গোপন Key সার্ভারের{' '}
-              <code>.env</code> / Environment Variables-এ সেট করুন:
+              {tr(
+                'নিরাপত্তা নীতিমালা অনুযায়ী কোনো গোপন API Key ব্রাউজার বা ডাটাবেসে সংরক্ষণ করা হয় না। প্রোভাইডারের গোপন Key সার্ভারের ',
+                'For security, secret API Keys are never stored in browser or database. Configure the provider secret key in server '
+              )}
+              <code>.env</code> / Environment Variables{tr('-এ সেট করুন:', ':')}
             </div>
 
             <div className="bg-slate-900 text-emerald-300 rounded-md p-2.5 font-mono text-[10px] relative">
@@ -570,7 +614,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 className="absolute top-2 right-2 px-2 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded text-[10px] font-sans font-bold flex items-center gap-1 cursor-pointer"
               >
                 {copiedEnv ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                {copiedEnv ? 'Copied' : 'Copy'}
+                {copiedEnv ? tr('কপি হয়েছে', 'Copied') : tr('কপি', 'Copy')}
               </button>
             </div>
 
@@ -603,7 +647,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
                 <MessageSquare className="w-4 h-4 text-sky-700" />
-                এডমিন টেস্ট SMS যাচাই (Live API Test)
+                {tr('এডমিন টেস্ট SMS যাচাই (Live API Test)', 'Admin Live Test SMS')}
               </h4>
               <span className="text-[10px] font-mono bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
                 {testMetrics.encodingLabel}
@@ -612,7 +656,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
 
             <form onSubmit={handleSendAdminTestSms} className="space-y-2.5">
               <div>
-                <label className="block text-slate-700 font-bold mb-1">টেস্ট মোবাইল নম্বর:</label>
+                <label className="block text-slate-700 font-bold mb-1">
+                  {tr('টেস্ট মোবাইল নম্বর:', 'Test Mobile Number:')}
+                </label>
                 <input
                   type="text"
                   value={testPhone}
@@ -622,7 +668,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 font-bold mb-1">টেস্ট মেসেজ (বাংলা / English):</label>
+                <label className="block text-slate-700 font-bold mb-1">
+                  {tr('টেস্ট মেসেজ (বাংলা / English):', 'Test Message (Bangla / English):')}
+                </label>
                 <textarea
                   rows={2}
                   value={testMessage}
@@ -630,8 +678,12 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                   className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-900"
                 />
                 <div className="flex justify-between text-[10px] font-mono text-slate-500 mt-0.5">
-                  <span>অক্ষর: {testMetrics.charCount} | পার্ট: {testMetrics.parts}</span>
-                  <span>আনুমানিক খরচ: ৳ {testMetrics.estimatedCost.toFixed(2)}</span>
+                  <span>
+                    {tr('অক্ষর:', 'Chars:')} {testMetrics.charCount} | {tr('পার্ট:', 'Parts:')} {testMetrics.parts}
+                  </span>
+                  <span>
+                    {tr('আনুমানিক খরচ:', 'Est. Cost:')} ৳ {testMetrics.estimatedCost.toFixed(2)}
+                  </span>
                 </div>
               </div>
               <button
@@ -640,7 +692,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 className="w-full py-2 bg-sky-700 hover:bg-sky-600 disabled:opacity-50 text-white rounded-md font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
-                {isSendingTest ? 'পাঠানো হচ্ছে...' : 'টেস্ট SMS পাঠান ও API যাচাই করুন'}
+                {isSendingTest
+                  ? tr('পাঠানো হচ্ছে...', 'Sending...')
+                  : tr('টেস্ট SMS পাঠান ও API যাচাই করুন', 'Send Test SMS & Verify API')}
               </button>
             </form>
 
@@ -655,8 +709,8 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 <div className="font-bold flex items-center justify-between">
                   <span>
                     {testResultLog.status === 'SENT' || testResultLog.status === 'DELIVERED'
-                      ? '✅ টেস্ট SMS সফলভাবে প্রেরিত হয়েছে!'
-                      : '❌ টেস্ট SMS ব্যর্থ হয়েছে'}
+                      ? tr('✅ টেস্ট SMS সফলভাবে প্রেরিত হয়েছে!', '✅ Test SMS sent successfully!')
+                      : tr('❌ টেস্ট SMS ব্যর্থ হয়েছে', '❌ Test SMS failed')}
                   </span>
                   <span className="font-mono uppercase text-[10px]">{testResultLog.deliveryStatus}</span>
                 </div>
@@ -677,32 +731,32 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
           <h4 className="font-bold text-sm text-slate-800 flex items-center gap-2">
             <FileText className="w-4 h-4 text-emerald-700" />
-            এডমিন SMS টেমপ্লেট ম্যানেজার ({draft.templates.length} টি)
+            {tr(`এডমিন SMS টেমপ্লেট ম্যানেজার (${draft.templates.length} টি)`, `Admin SMS Template Manager (${draft.templates.length})`)}
           </h4>
           <button
             type="button"
             onClick={() => {
               persistSettings(
                 { ...draft, templates: DEFAULT_SMS_TEMPLATES },
-                'ডিফল্ট বাংলা ও ইংরেজি SMS টেমপ্লেট রিস্টোর করা হয়েছে!'
+                tr('ডিফল্ট বাংলা ও ইংরেজি SMS টেমপ্লেট রিস্টোর করা হয়েছে!', 'Default Bangla & English SMS templates restored!')
               );
             }}
             className="px-3 py-1 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded font-semibold cursor-pointer text-[11px]"
           >
-            ডিফল্ট টেমপ্লেট রিস্টোর
+            {tr('ডিফল্ট টেমপ্লেট রিস্টোর', 'Restore Default Templates')}
           </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <form onSubmit={handleSaveTemplate} className="lg:col-span-5 space-y-2.5 bg-slate-50 p-3 rounded border border-slate-200">
             <div className="font-bold text-slate-800">
-              {editingTplId ? 'টেমপ্লেট সম্পাদনা করুন' : 'নতুন টেমপ্লেট যোগ করুন'}
+              {editingTplId ? tr('টেমপ্লেট সম্পাদনা করুন', 'Edit Template') : tr('নতুন টেমপ্লেট যোগ করুন', 'Add New Template')}
             </div>
             <input
               type="text"
               value={tplName}
               onChange={(e) => setTplName(e.target.value)}
-              placeholder="টেমপ্লেটের নাম..."
+              placeholder={tr('টেমপ্লেটের নাম...', 'Template name...')}
               className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -711,9 +765,9 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 onChange={(e) => setTplTrigger(e.target.value as SmsTriggerType)}
                 className="bg-white border border-slate-300 rounded px-2 py-1.5"
               >
-                <option value="invoice">Invoice (বিল)</option>
-                <option value="payment">Payment (জমা)</option>
-                <option value="due_reminder">Due Reminder (বকেয়া)</option>
+                <option value="invoice">{tr('Invoice (বিল)', 'Invoice (Bill)')}</option>
+                <option value="payment">{tr('Payment (জমা)', 'Payment (Receipt)')}</option>
+                <option value="due_reminder">{tr('Due Reminder (বকেয়া)', 'Due Reminder')}</option>
                 <option value="bulk">Bulk SMS</option>
                 <option value="custom">Custom</option>
               </select>
@@ -722,7 +776,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 onChange={(e) => setTplLang(e.target.value as 'bn' | 'en')}
                 className="bg-white border border-slate-300 rounded px-2 py-1.5"
               >
-                <option value="bn">বাংলা (Unicode)</option>
+                <option value="bn">{tr('বাংলা (Unicode)', 'Bangla (Unicode)')}</option>
                 <option value="en">English</option>
               </select>
             </div>
@@ -742,12 +796,14 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
               rows={3}
               value={tplBody}
               onChange={(e) => setTplBody(e.target.value)}
-              placeholder="মেসেজ লিখুন..."
+              placeholder={tr('মেসেজ লিখুন...', 'Type template message...')}
               className="w-full bg-white border border-slate-300 rounded p-2"
             />
             <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
               <span>{tplMetrics.encodingLabel}</span>
-              <span>{tplMetrics.charCount} অক্ষর ({tplMetrics.parts} পার্ট)</span>
+              <span>
+                {tplMetrics.charCount} {tr('অক্ষর', 'chars')} ({tplMetrics.parts} {tr('পার্ট', 'parts')})
+              </span>
             </div>
             {tplMsg && (
               <div className="p-2 bg-emerald-100 text-emerald-800 rounded font-semibold">{tplMsg}</div>
@@ -758,7 +814,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                 className="flex-1 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded font-bold cursor-pointer inline-flex items-center justify-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" />
-                {editingTplId ? 'আপডেট করুন' : 'সংরক্ষণ করুন'}
+                {editingTplId ? tr('আপডেট করুন', 'Update') : tr('সংরক্ষণ করুন', 'Save')}
               </button>
               {editingTplId && (
                 <button
@@ -770,7 +826,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                   }}
                   className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 rounded font-semibold cursor-pointer"
                 >
-                  বাতিল
+                  {tr('বাতিল', 'Cancel')}
                 </button>
               )}
             </div>
@@ -803,7 +859,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                     }}
                     className="px-2 py-1 bg-slate-100 hover:bg-amber-50 border border-slate-300 rounded text-[10px] font-semibold cursor-pointer"
                   >
-                    Edit
+                    {tr('সম্পাদনা', 'Edit')}
                   </button>
                   {draft.templates.length > 1 && (
                     <button
@@ -811,7 +867,7 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
                       onClick={() => {
                         persistSettings(
                           { ...draft, templates: draft.templates.filter((x) => x.id !== t.id) },
-                          'টেমপ্লেট সরানো হয়েছে।'
+                          tr('টেমপ্লেট সরানো হয়েছে।', 'Template removed.')
                         );
                       }}
                       className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
@@ -831,7 +887,10 @@ export const AdminSmsApiPanel: React.FC<AdminSmsApiPanelProps> = ({
         <div className="p-3 bg-rose-50 border border-rose-300 rounded-lg text-rose-900 flex items-center gap-2 text-xs font-semibold">
           <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>
-            সতর্কতা: বর্তমানে পুরো অ্যাপের SMS সিস্টেম বন্ধ (OFF) আছে। কোনো ইনভয়েস, জমা বা বকেয়া থেকে SMS যাবে না যতক্ষণ না আপনি উপরের সুইচ থেকে ON করবেন।
+            {tr(
+              'সতর্কতা: বর্তমানে পুরো অ্যাপের SMS সিস্টেম বন্ধ (OFF) আছে। কোনো ইনভয়েস, জমা বা বকেয়া থেকে SMS যাবে না যতক্ষণ না আপনি উপরের সুইচ থেকে ON করবেন।',
+              'Warning: The entire SMS system is currently turned OFF. No SMS will be sent from invoices, receipts, or dues until switched ON above.'
+            )}
           </span>
         </div>
       )}

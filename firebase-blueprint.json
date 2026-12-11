@@ -79,6 +79,7 @@
         "bank": { "type": "number", "description": "Bank paid" },
         "bkash": { "type": "number", "description": "bKash paid" },
         "deliveryStatus": { "type": "string", "description": "Delivery status: pending, partial, delivered" },
+        "preparedBy": { "type": "string", "description": "Name of logged-in user who prepared the invoice" },
         "items": { "type": "array", "description": "List of sold items" }
       },
       "required": ["no", "custId", "custName"]
@@ -95,7 +96,8 @@
         "amount": { "type": "number", "description": "Payment amount" },
         "discount": { "type": "number", "description": "Discount given on payment receipt" },
         "remark": { "type": "string", "description": "Payment remark" },
-        "method": { "type": "string", "description": "Payment channel: Cash, Bkash, Bank, Cheque" }
+        "method": { "type": "string", "description": "Payment channel: Cash, Bkash, Bank, Cheque" },
+        "preparedBy": { "type": "string", "description": "Name of logged-in user who issued the payment receipt" }
       },
       "required": ["id", "custId", "amount"]
     },

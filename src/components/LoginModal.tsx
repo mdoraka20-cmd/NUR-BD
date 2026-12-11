@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AppUser } from '../types';
 import { StorageService } from '../services/storage';
 import { Lock, User, KeyRound, Shield, CheckCircle2, AlertCircle, X, LogIn } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   users: propUsers,
   onLoginSuccess,
 }) => {
+  const { tr } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -41,14 +43,19 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     );
 
     if (!foundUser) {
-      setErrorMsg('ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়। পুনরায় চেষ্টা করুন।');
+      setErrorMsg(
+        tr(
+          'ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়। পুনরায় চেষ্টা করুন।',
+          'Invalid username or password. Please try again.'
+        )
+      );
       return;
     }
 
     StorageService.setCurrentUser(foundUser);
     StorageService.setAuthSession(true);
     onLoginSuccess(foundUser);
-    setSuccessMsg(`স্বাগতম, ${foundUser.name}!`);
+    setSuccessMsg(tr(`স্বাগতম, ${foundUser.name}!`, `Welcome, ${foundUser.name}!`));
     setTimeout(() => {
       onClose();
     }, 600);
@@ -64,13 +71,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               <Lock className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-slate-900">সিস্টেম লগিন ও ইউজার সুইচ</h3>
-              <p className="text-[11px] text-pink-700 font-medium">Inventory & Billing Security Login</p>
+              <h3 className="font-bold text-sm text-slate-900">
+                {tr('সিস্টেম লগিন ও ইউজার সুইচ', 'System Login & Switch User')}
+              </h3>
+              <p className="text-[11px] text-pink-700 font-medium">
+                {tr('সিকিউরিটি ও রোল পরিবর্তন', 'Inventory & Billing Security Login')}
+              </p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="বন্ধ করুন"
+            aria-label={tr('বন্ধ করুন', 'Close')}
             onClick={onClose}
             className="p-1.5 text-slate-500 hover:text-pink-700 rounded-lg hover:bg-pink-100/70 transition cursor-pointer"
           >
@@ -81,7 +92,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         {/* Current Active User Status */}
         <div className="bg-pink-50/50 px-5 py-2.5 border-b border-pink-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-slate-600 font-medium">বর্তমান লগিন:</span>
+            <span className="text-slate-600 font-medium">{tr('বর্তমান লগিন:', 'Active User:')}</span>
             <span className="font-bold text-slate-900 flex items-center gap-1">
               {currentUser.role === 'admin' ? (
                 <Shield className="w-3.5 h-3.5 text-pink-600" />
@@ -92,7 +103,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             </span>
           </div>
           <span className="text-[11px] font-semibold text-pink-700 uppercase tracking-wider">
-            {currentUser.role}
+            {currentUser.role === 'admin' ? tr('এডমিন', 'Admin') : tr('স্টাফ', 'Staff')}
           </span>
         </div>
 
@@ -115,7 +126,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <form onSubmit={handleLogin} className="space-y-3.5">
             <div>
               <label className="block text-slate-700 font-semibold mb-1.5">
-                ইউজারনেম (Username):
+                {tr('ইউজারনেম (Username):', 'Username:')}
               </label>
               <div className="relative">
                 <input
@@ -123,7 +134,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="আপনার ইউজারনেম দিন"
+                  placeholder={tr('আপনার ইউজারনেম দিন', 'Enter username')}
                   className="w-full pl-9 pr-3 py-2.5 bg-pink-50/35 border border-pink-200 rounded-xl focus:border-pink-500 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-pink-200 text-slate-900 font-medium transition"
                 />
                 <User className="w-4 h-4 text-pink-400 absolute left-3 top-3" />
@@ -132,7 +143,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
             <div>
               <label className="block text-slate-700 font-semibold mb-1.5">
-                পাসওয়ার্ড (Password):
+                {tr('পাসওয়ার্ড (Password):', 'Password:')}
               </label>
               <div className="relative">
                 <input
@@ -140,7 +151,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="আপনার পাসওয়ার্ড দিন"
+                  placeholder={tr('আপনার পাসওয়ার্ড দিন', 'Enter password')}
                   className="w-full pl-9 pr-3 py-2.5 bg-pink-50/35 border border-pink-200 rounded-xl focus:border-pink-500 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-pink-200 text-slate-900 font-medium font-mono transition"
                 />
                 <KeyRound className="w-4 h-4 text-pink-400 absolute left-3 top-3" />
@@ -152,7 +163,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               className="w-full py-2.5 px-5 bg-pink-600 hover:bg-pink-700 text-white font-bold rounded-xl shadow-md shadow-pink-200 cursor-pointer transition flex items-center justify-center gap-2 mt-2 min-h-[42px] whitespace-nowrap"
             >
               <LogIn className="w-4 h-4" />
-              লগিন করুন (Sign In)
+              {tr('লগিন করুন (Sign In)', 'Sign In')}
             </button>
           </form>
         </div>
@@ -164,7 +175,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             onClick={onClose}
             className="px-4 py-1.5 bg-white border border-pink-200 hover:bg-pink-50 text-slate-700 font-semibold rounded-lg cursor-pointer transition whitespace-nowrap"
           >
-            বন্ধ করুন
+            {tr('বন্ধ করুন', 'Close')}
           </button>
         </div>
       </div>

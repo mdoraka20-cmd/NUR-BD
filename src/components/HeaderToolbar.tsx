@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ActiveTab, AppUser, NoticeBanner, ShopConfig, StaffPermissions } from '../types';
+import { useLanguage, LangToggleButton } from '../contexts/LanguageContext';
 import {
   FileText,
   Users,
@@ -16,7 +17,6 @@ import {
   Truck,
   ShieldCheck,
   User,
-  LogIn,
   Lock,
   LogOut,
   Menu,
@@ -58,20 +58,21 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   permissions,
   notice,
 }) => {
+  const { lang, tr } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const allNavItems: NavItem[] = [
     { id: 'dashboard', label: 'Dashboard', bangla: 'ড্যাশবোর্ড', icon: LayoutDashboard },
     { id: 'order', label: 'Order / Invoice', bangla: 'নতুন বিল ও বিক্রয়', icon: FileText, highlight: true },
-    { id: 'stock_inventory', label: 'Stock & Challan', bangla: 'স্টক ও চালান ডেলিভারি', icon: Truck, highlight: true, permissionKey: 'canAccessStock' },
+    { id: 'stock_inventory', label: 'Stock & Challan', bangla: 'স্টক ও চালান', icon: Truck, highlight: true, permissionKey: 'canAccessStock' },
     { id: 'customer', label: 'Customer', bangla: 'গ্রাহক তালিকা', icon: Users, permissionKey: 'canManageCustomers' },
     { id: 'products', label: 'Products', bangla: 'পণ্য ও স্টক', icon: Package, permissionKey: 'canManageProducts' },
     { id: 'payment', label: 'Pay Receipt', bangla: 'টাকা জমা', icon: Receipt, permissionKey: 'canRecordPayment' },
     { id: 'due_list', label: 'Due List', bangla: 'বাকির তালিকা', icon: AlertCircle },
     { id: 'income_expend', label: 'Income Expend', bangla: 'আয়-ব্যয়', icon: TrendingUp, permissionKey: 'canManageExpenses' },
     { id: 'sales_report', label: 'Sales Report', bangla: 'রিপোর্ট ইঞ্জিন', icon: BarChart3, permissionKey: 'canViewReports' },
-    { id: 'sms_center', label: 'SMS Center', bangla: 'এসএমএস ও রিপোর্ট', icon: MessageSquare, highlight: true, permissionKey: 'canSendSms' },
-    { id: 'admin_control', label: 'Admin Control', bangla: 'এডমিন ও স্টাফ পারমিশন', icon: ShieldCheck, highlight: true, adminOnly: true },
+    { id: 'sms_center', label: 'SMS Center', bangla: 'এসএমএস সেন্টার', icon: MessageSquare, highlight: true, permissionKey: 'canSendSms' },
+    { id: 'admin_control', label: 'Admin Control', bangla: 'এডমিন প্যানেল', icon: ShieldCheck, highlight: true, adminOnly: true },
     { id: 'settings', label: 'Settings', bangla: 'দোকান সেটিং', icon: Settings, permissionKey: 'canAccessSettings' },
     { id: 'data_backup', label: 'Data Folder', bangla: 'ব্যাকআপ/ডাটা', icon: Database, adminOnly: true },
   ];
@@ -95,97 +96,119 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
   };
 
   return (
-    <header className="bg-slate-900 border-b border-slate-800 text-white select-none sticky top-0 z-40">
-      {/* Top Bar (Clean Shop Name + User + Date) */}
+    <header className="sticky top-0 z-40 bg-slate-900 border-b border-slate-800 text-white select-none shadow-md">
+      {/* Row 1: Utility Top Bar */}
       <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-950 text-slate-300 text-xs border-b border-slate-800/80">
+        {/* Left: Brand Identity */}
         <div className="flex items-center gap-2 min-w-0">
-          <Building2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="text-slate-100 font-bold tracking-wide truncate max-w-[200px] sm:max-w-md">
+          {shop.logoUrl ? (
+            <img
+              src={shop.logoUrl}
+              alt={shop.name}
+              className="w-5 h-5 rounded object-cover border border-slate-700 shrink-0"
+            />
+          ) : (
+            <Building2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
+          <button
+            type="button"
+            onClick={() => handleSelectTab('dashboard')}
+            className="font-bold text-white hover:text-emerald-300 tracking-wide truncate text-xs sm:text-sm cursor-pointer transition text-left"
+            title={shop.name}
+          >
             {shop.name}
+          </button>
+          <span className="hidden lg:inline text-slate-600">|</span>
+          <span className="hidden lg:inline text-[11px] text-emerald-400 font-semibold truncate">
+            {lang === 'bn' ? activeNavItem?.bangla : activeNavItem?.label}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] text-slate-400 shrink-0">
-          {/* User Profile / Switch Button */}
+        {/* Right: Language Toggle, User Profile, Logout, Date, Mobile Menu */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <LangToggleButton variant="dark" />
+
+          {/* User Profile / Role Badge */}
           <button
+            type="button"
             onClick={onOpenLoginModal}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-bold cursor-pointer transition whitespace-nowrap ${
               currentUser.role === 'admin'
-                ? 'bg-amber-950/80 border-amber-600/70 text-amber-300 hover:bg-amber-900'
-                : 'bg-blue-950/80 border-blue-600/70 text-blue-300 hover:bg-blue-900'
+                ? 'bg-amber-950/80 border-amber-600/70 text-amber-300 hover:bg-amber-900/80'
+                : 'bg-blue-950/80 border-blue-600/70 text-blue-300 hover:bg-blue-900/80'
             }`}
-            title="ইউজার পরিবর্তন বা লগিন করুন"
+            title={tr('ইউজার পরিবর্তন বা সুইচ করুন', 'Switch User or Role')}
           >
             {currentUser.role === 'admin' ? (
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             ) : (
-              <User className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              <User className="w-3.5 h-3.5 shrink-0" />
             )}
-            <span className="font-bold max-w-[85px] sm:max-w-none truncate">{currentUser.name}</span>
-            <span className="hidden sm:inline text-[9px] font-mono px-1 rounded uppercase bg-black/40">
-              {currentUser.role}
+            <span className="max-w-[75px] sm:max-w-[130px] truncate">{currentUser.name}</span>
+            <span className="hidden sm:inline text-[10px] uppercase opacity-80">
+              ({currentUser.role === 'admin' ? tr('এডমিন', 'Admin') : tr('স্টাফ', 'Staff')})
             </span>
-            <LogIn className="w-3 h-3 ml-0.5 text-slate-400 hidden sm:inline" />
           </button>
 
           {onLogout && (
             <button
+              type="button"
               onClick={onLogout}
-              className="hidden sm:flex items-center gap-1 px-2 py-1 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 text-rose-300 font-semibold cursor-pointer transition shadow-xs"
-              title="লগআউট করে আলাদা লগিন পেজে যান"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded border bg-rose-950/80 border-rose-700/60 text-rose-300 hover:bg-rose-900 text-[11px] font-bold cursor-pointer transition whitespace-nowrap"
+              title={tr('লগআউট করে আলাদা লগিন পেজে যান', 'Logout and return to Login page')}
             >
-              <LogOut className="w-3 h-3 text-rose-400" />
-              <span>লগআউট</span>
+              <LogOut className="w-3 h-3 shrink-0" />
+              <span>{tr('লগআউট', 'Logout')}</span>
             </button>
           )}
 
-          <div className="hidden md:flex items-center gap-1.5 bg-slate-900 px-2 py-1 rounded border border-slate-800">
-            <Calendar className="w-3 h-3 text-emerald-400" />
-            <span className="font-mono">{currentDateStr}</span>
-          </div>
+          {currentDateStr && (
+            <div className="hidden xl:flex items-center gap-1.5 bg-slate-900 px-2 py-1 rounded border border-slate-800 text-[11px] text-slate-300 whitespace-nowrap">
+              <Calendar className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span>{currentDateStr}</span>
+            </div>
+          )}
 
           {/* Mobile Menu Toggle Button */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden flex items-center gap-1 px-2.5 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs cursor-pointer transition"
-            aria-label="মেনু খুলুন"
+            className="md:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px] cursor-pointer transition whitespace-nowrap"
+            aria-label={tr('মেনু খুলুন', 'Open Menu')}
           >
-            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            <span>মেনু</span>
+            {mobileMenuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
+            <span>{tr('মেনু', 'Menu')}</span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Compact Active Bar (< md) */}
+      {/* Mobile Compact Active Context Bar (< md) */}
       <div className="md:hidden flex items-center justify-between px-3 py-1.5 bg-slate-900 border-b border-slate-800 text-xs">
         <div className="flex items-center gap-2 min-w-0">
-          <ActiveIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+          <ActiveIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span className="font-bold text-white truncate">
-            {activeNavItem?.bangla || activeNavItem?.label}
+            {lang === 'bn' ? activeNavItem?.bangla : activeNavItem?.label}
           </span>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-emerald-300 font-semibold text-[11px] cursor-pointer"
-          >
-            {mobileMenuOpen ? 'মেনু বন্ধ করুন' : 'সকল মেনু দেখুন'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          className="text-emerald-400 hover:text-emerald-300 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
+        >
+          {mobileMenuOpen ? tr('বন্ধ করুন', 'Close') : tr('সকল মেনু দেখুন', 'All Menus')}
+        </button>
       </div>
 
       {/* Mobile Collapsible Drawer (< md) */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-slate-900 border-b border-slate-700 p-3 space-y-3 max-h-[78vh] overflow-y-auto shadow-xl">
+        <div className="md:hidden bg-slate-900 border-b border-slate-800 p-3 space-y-3 max-h-[78vh] overflow-y-auto shadow-xl">
           <div className="flex items-center justify-between text-[11px] text-slate-400 pb-2 border-b border-slate-800">
             <div className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="font-mono">{currentDateStr}</span>
+              <span>{currentDateStr}</span>
             </div>
-            <span className="font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-              {currentUser.role}
+            <span className="font-mono uppercase font-bold text-amber-300">
+              {currentUser.role === 'admin' ? tr('এডমিন', 'ADMIN') : tr('স্টাফ', 'STAFF')}
             </span>
           </div>
 
@@ -193,16 +216,19 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
+              const primaryLabel = lang === 'bn' ? item.bangla : item.label;
+              const secondaryLabel = lang === 'bn' ? item.label : item.bangla;
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => handleSelectTab(item.id)}
-                  className={`flex items-center gap-2.5 p-2.5 rounded-lg text-left transition cursor-pointer min-h-[44px] ${
+                  className={`flex items-center gap-2 p-2.5 rounded-lg text-left transition cursor-pointer min-h-[46px] border ${
                     isActive
-                      ? 'bg-emerald-600 text-white shadow-sm'
+                      ? 'bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-950/40'
                       : item.highlight
-                      ? 'bg-slate-800 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-slate-800/70 text-slate-200 hover:bg-slate-800 border border-slate-700/60'
+                      ? 'bg-slate-800 text-emerald-300 border-emerald-500/30 hover:bg-slate-700'
+                      : 'bg-slate-800/70 text-slate-200 border-slate-700/70 hover:bg-slate-800'
                   }`}
                 >
                   <Icon
@@ -211,9 +237,9 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
                     }`}
                   />
                   <div className="min-w-0 leading-tight">
-                    <div className="text-xs font-bold truncate">{item.bangla}</div>
+                    <div className="text-xs font-bold truncate">{primaryLabel}</div>
                     <div className={`text-[10px] truncate ${isActive ? 'text-emerald-100' : 'text-slate-400'}`}>
-                      {item.label}
+                      {secondaryLabel}
                     </div>
                   </div>
                 </button>
@@ -223,102 +249,108 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
 
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
             <button
+              type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
                 onOpenLoginModal();
               }}
-              className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs cursor-pointer min-h-[44px]"
+              className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs cursor-pointer min-h-[42px] transition"
             >
               <Lock className="w-4 h-4" />
-              <span>ইউজার সুইচ</span>
+              <span>{tr('লগিন প্যানেল', 'Login Panel')}</span>
             </button>
 
             {onLogout && (
               <button
+                type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onLogout();
                 }}
-                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs cursor-pointer min-h-[44px]"
+                className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs cursor-pointer min-h-[42px] transition"
               >
                 <LogOut className="w-4 h-4" />
-                <span>লগআউট</span>
+                <span>{tr('লগআউট', 'Logout')}</span>
               </button>
             )}
           </div>
         </div>
       )}
 
-      {/* Main Desktop Toolstrip (>= md) */}
-      <div className="hidden md:flex items-center gap-1 px-2 py-1.5 bg-slate-900 overflow-x-auto scrollbar-none border-b border-slate-800">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => onTabChange(item.id as ActiveTab)}
-              className={`flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                isActive
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/40'
-                  : item.highlight
-                  ? 'bg-slate-800 hover:bg-slate-700/90 text-emerald-300 border border-emerald-500/30'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <Icon
-                className={`w-4 h-4 ${
-                  isActive ? 'text-white' : item.highlight ? 'text-emerald-400' : 'text-slate-400'
-                }`}
-              />
-              <div className="flex flex-col text-left leading-tight">
-                <span>{item.label}</span>
-                <span className={`text-[10px] font-normal ${isActive ? 'text-emerald-100' : 'text-slate-400'}`}>
-                  {item.bangla}
-                </span>
-              </div>
-            </button>
-          );
-        })}
+      {/* Row 2: Desktop Dual-Line Toolstrip (>= md) */}
+      <nav
+        aria-label={tr('প্রধান নেভিগেশন', 'Main Navigation')}
+        className="hidden md:flex bg-slate-900 overflow-x-auto scrollbar-none border-b border-slate-800 items-center justify-between gap-2 px-2 py-1.5"
+      >
+        <div className="flex items-center gap-1 min-w-0">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            const primaryLabel = lang === 'bn' ? item.bangla : item.label;
+            const secondaryLabel = lang === 'bn' ? item.label : item.bangla;
 
-        {/* Prominent Login / User Switch button directly in the Toolstrip */}
-        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={`${item.bangla} (${item.label})`}
+                onClick={() => onTabChange(item.id)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-left transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/40'
+                    : item.highlight
+                    ? 'bg-slate-800 hover:bg-slate-700/90 text-emerald-300 border border-emerald-500/30'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    isActive ? 'text-white' : item.highlight ? 'text-emerald-400' : 'text-slate-400'
+                  }`}
+                />
+                <div className="leading-tight">
+                  <div className="text-[11px] font-bold">{primaryLabel}</div>
+                  <div className={`text-[9px] ${isActive ? 'text-emerald-100' : 'text-slate-400'}`}>
+                    {secondaryLabel}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Right-side prominent action buttons */}
+        <div className="flex items-center gap-1.5 shrink-0 pl-2 border-l border-slate-800">
           <button
+            type="button"
             onClick={onOpenLoginModal}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs whitespace-nowrap transition cursor-pointer shadow-sm border border-amber-400/50"
-            title="ইউজার পরিবর্তন বা সুইচ করুন"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px] cursor-pointer transition whitespace-nowrap shadow-xs"
+            title={tr('ইউজার পরিবর্তন বা সুইচ করুন', 'Switch User Account')}
           >
-            <Lock className="w-4 h-4 text-white" />
-            <div className="flex flex-col text-left leading-tight">
-              <span className="flex items-center gap-1">
-                লগিন প্যানেল
-                <span className="text-[9px] bg-black/40 px-1 rounded uppercase font-mono">{currentUser.role}</span>
-              </span>
-              <span className="text-[10px] text-amber-100 font-normal">
-                {currentUser.name} (সুইচ)
-              </span>
-            </div>
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>{tr('লগিন প্যানেল', 'Login Panel')}</span>
           </button>
 
           {onLogout && (
             <button
+              type="button"
               onClick={onLogout}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-md bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs whitespace-nowrap transition cursor-pointer shadow-sm border border-rose-500/50"
-              title="লগআউট করে আলাদা লগিন পেজে যান"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-rose-700 hover:bg-rose-600 text-white font-bold text-[11px] cursor-pointer transition whitespace-nowrap shadow-xs"
+              title={tr('সিস্টেম থেকে লগআউট করুন', 'Logout from system')}
             >
-              <LogOut className="w-4 h-4 text-white" />
-              <span>লগআউট</span>
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>{tr('লগআউট', 'Logout')}</span>
             </button>
           )}
         </div>
-      </div>
+      </nav>
 
       {/* Live Scrolling Notice Line (Controlled by Admin Panel ON/OFF) */}
       {notice?.enabled && notice.message.trim() && (
         <div className="bg-amber-400 text-slate-950 border-t border-amber-500/80 flex items-center h-7 text-xs font-bold overflow-hidden">
-          <div className="bg-rose-700 text-white px-2.5 h-full flex items-center gap-1.5 shrink-0 z-10 shadow-sm">
-            <Megaphone className="w-3.5 h-3.5 animate-pulse shrink-0" />
-            <span>নোটিশ</span>
+          <div className="bg-rose-700 text-white px-2.5 h-full flex items-center gap-1 shrink-0 z-10 shadow-xs">
+            <Megaphone className="w-3.5 h-3.5 shrink-0" />
+            <span>{tr('নোটিশ', 'NOTICE')}</span>
           </div>
           <div className="notice-marquee-wrapper flex-1 h-full flex items-center">
             <span className="notice-marquee-track px-4 tracking-wide">
@@ -330,4 +362,3 @@ export const HeaderToolbar: React.FC<HeaderToolbarProps> = ({
     </header>
   );
 };
-

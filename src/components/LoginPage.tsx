@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AppUser, ShopConfig } from '../types';
 import { StorageService } from '../services/storage';
+import { useLanguage, LangToggleButton } from '../contexts/LanguageContext';
 import {
   Lock,
   User,
@@ -20,6 +21,7 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, onLoginSuccess }) => {
+  const { tr } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -47,13 +49,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
     setTimeout(() => {
       setIsLoading(false);
       if (!foundUser) {
-        setErrorMsg('ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়। পুনরায় চেষ্টা করুন।');
+        setErrorMsg(
+          tr(
+            'ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়। পুনরায় চেষ্টা করুন।',
+            'Invalid username or password. Please try again.'
+          )
+        );
         return;
       }
 
       StorageService.setCurrentUser(foundUser);
       StorageService.setAuthSession(true);
-      setSuccessMsg(`স্বাগতম, ${foundUser.name}! ড্যাশবোর্ডে প্রবেশ করা হচ্ছে...`);
+      setSuccessMsg(
+        tr(
+          `স্বাগতম, ${foundUser.name}! ড্যাশবোর্ডে প্রবেশ করা হচ্ছে...`,
+          `Welcome, ${foundUser.name}! Redirecting to dashboard...`
+        )
+      );
       setTimeout(() => {
         onLoginSuccess(foundUser);
       }, 400);
@@ -63,11 +75,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
   return (
     <div className="min-h-screen bg-linear-to-br from-rose-50 via-pink-50/75 to-white flex flex-col justify-between text-xs select-none">
       {/* Top Clean Shop Title Bar */}
-      <header className="flex items-center justify-between px-6 py-3 bg-white/90 backdrop-blur-xs border-b border-pink-100 text-slate-700">
+      <header className="flex items-center justify-between px-6 py-3 bg-white/90 backdrop-blur-xs border-b border-pink-100 text-slate-700 gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <Building2 className="w-4 h-4 text-pink-600 shrink-0" />
           <span className="text-slate-900 font-bold text-sm truncate whitespace-nowrap">{shopName}</span>
         </div>
+        <LangToggleButton variant="light" />
       </header>
 
       {/* Main Center Card */}
@@ -79,7 +92,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
               <Lock className="w-7 h-7" />
             </div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight text-balance">
-              লগিন প্যানেল · User Login
+              {tr('লগিন প্যানেল · ইউজার লগিন', 'User Login Panel')}
             </h1>
             <p className="mt-1.5 text-sm text-pink-700 font-semibold">
               {shopName}
@@ -111,7 +124,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label htmlFor="login-username" className="block text-slate-700 font-semibold mb-1.5 text-xs">
-                  ইউজারনেম (Username)
+                  {tr('ইউজারনেম (Username)', 'Username')}
                 </label>
                 <div className="relative">
                   <input
@@ -120,7 +133,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="আপনার ইউজারনেম দিন"
+                    placeholder={tr('আপনার ইউজারনেম দিন', 'Enter your username')}
                     autoComplete="username"
                     className="w-full pl-9 pr-3 py-3 bg-pink-50/35 border border-pink-200 rounded-xl text-slate-900 placeholder:text-slate-400 font-medium text-sm focus:bg-white focus:border-pink-500 focus:outline-hidden focus:ring-2 focus:ring-pink-200 transition"
                   />
@@ -130,7 +143,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
 
               <div>
                 <label htmlFor="login-password" className="block text-slate-700 font-semibold mb-1.5 text-xs">
-                  পাসওয়ার্ড (Password)
+                  {tr('পাসওয়ার্ড (Password)', 'Password')}
                 </label>
                 <div className="relative">
                   <input
@@ -139,14 +152,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="আপনার পাসওয়ার্ড দিন"
+                    placeholder={tr('আপনার পাসওয়ার্ড দিন', 'Enter your password')}
                     autoComplete="current-password"
                     className="w-full pl-9 pr-11 py-3 bg-pink-50/35 border border-pink-200 rounded-xl text-slate-900 placeholder:text-slate-400 font-medium font-mono text-sm focus:bg-white focus:border-pink-500 focus:outline-hidden focus:ring-2 focus:ring-pink-200 transition"
                   />
                   <KeyRound className="w-4 h-4 text-pink-400 absolute left-3 top-3.5 pointer-events-none" />
                   <button
                     type="button"
-                    aria-label={showPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                    aria-label={
+                      showPassword
+                        ? tr('পাসওয়ার্ড লুকান', 'Hide password')
+                        : tr('পাসওয়ার্ড দেখুন', 'Show password')
+                    }
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-2.5 top-2.5 p-1.5 text-slate-500 hover:text-pink-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pink-400 rounded-lg transition cursor-pointer"
                   >
@@ -165,7 +182,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
                 ) : (
                   <>
                     <LogIn className="w-4 h-4 shrink-0" />
-                    <span>লগিন করে প্রবেশ করুন</span>
+                    <span>{tr('লগিন করে প্রবেশ করুন', 'Sign In to Dashboard')}</span>
                   </>
                 )}
               </button>
@@ -174,14 +191,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ shop, users: propUsers, on
 
           {/* Footer note */}
           <div className="bg-pink-50/50 px-6 py-3 border-t border-pink-100 text-center text-slate-600 text-[11px]">
-            প্রতিবার ব্রাউজার বন্ধ করে পুনরায় ওপেন করলে নিরাপত্তার জন্য নতুন করে লগিন করতে হবে।
+            {tr(
+              'প্রতিবার ব্রাউজার বন্ধ করে পুনরায় ওপেন করলে নিরাপত্তার জন্য নতুন করে লগিন করতে হবে।',
+              'For security, you will need to sign in again when reopening the browser.'
+            )}
           </div>
         </div>
       </main>
 
       {/* Bottom Footer */}
       <footer className="py-3 px-4 bg-white/85 border-t border-pink-100 text-slate-600 text-center text-[11px] leading-relaxed">
-        {shopName} · {shop.address} · হেল্পলাইন: {shop.phones}
+        {shopName} · {shop.address} · {tr('হেল্পলাইন:', 'Helpline:')} {shop.phones}
       </footer>
     </div>
   );

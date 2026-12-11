@@ -21,8 +21,10 @@ import { LoginModal } from './components/LoginModal';
 import { LoginPage } from './components/LoginPage';
 import { AdminAuthModal } from './components/AdminAuthModal';
 import { FirestoreSyncService } from './services/firestoreSync';
+import { useLanguage } from './contexts/LanguageContext';
 
 export default function App() {
+  const { lang } = useLanguage();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
 
   // User Authentication State
@@ -122,7 +124,7 @@ export default function App() {
     const updateTime = () => {
       const now = new Date();
       setCurrentDateStr(
-        now.toLocaleDateString('bn-BD', {
+        now.toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-US', {
           weekday: 'long',
           year: 'numeric',
           month: 'long',
@@ -132,6 +134,10 @@ export default function App() {
     };
     updateTime();
     const interval = setInterval(updateTime, 60000);
+    return () => clearInterval(interval);
+  }, [lang]);
+
+  useEffect(() => {
 
     FirestoreSyncService.initRealtimeSync({
       onShopUpdate: (newShop) => setShop(newShop),
@@ -166,8 +172,6 @@ export default function App() {
       onSmsLogsUpdate: (newLogs) => setSmsLogs(newLogs),
       onSmsSettingsUpdate: (newSettings) => setSmsSettings(newSettings),
     });
-
-    return () => clearInterval(interval);
   }, []);
 
   const refreshAllData = () => {
@@ -697,6 +701,7 @@ export default function App() {
           deliveryChallan={printModal.deliveryChallan}
           stockInRecord={printModal.stockInRecord}
           shop={shop}
+          currentUser={currentUser}
           onClose={() => setPrintModal({ isOpen: false, type: 'invoice' })}
         />
       )}

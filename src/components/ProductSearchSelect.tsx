@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Product } from '../types';
 import { formatMoney } from '../utils/numberWords';
 import { Search, X } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface ProductSearchSelectProps {
   products: Product[];
@@ -20,12 +21,19 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
   products,
   selectedProductId,
   onSelectProduct,
-  placeholder = 'পণ্য কোড বা নাম লিখুন (কিবোর্ড দিয়ে খুঁজুন)...',
+  placeholder,
   className = '',
   disabled = false,
   addedProductIds = [],
   addedProductCodes = [],
 }) => {
+  const { tr } = useLanguage();
+  const resolvedPlaceholder =
+    placeholder ||
+    tr(
+      'পণ্য কোড বা নাম লিখুন (কিবোর্ড দিয়ে খুঁজুন)...',
+      'Type product code or name (search with keyboard)...'
+    );
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [isOpen, setIsOpen] = useState(false);
@@ -254,7 +262,7 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                 </span>
               )}
               <span className="text-[10px] font-mono font-semibold text-blue-700 shrink-0 ml-1">
-                [স্টক: {selectedProd.stockBox || 0} Box]
+                [{tr('স্টক:', 'Stock:')} {selectedProd.stockBox || 0} {tr('বক্স', 'Box')}]
               </span>
             </div>
             {!disabled && (
@@ -262,7 +270,7 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                 type="button"
                 onClick={handleClear}
                 className="p-0.5 hover:bg-slate-200 rounded text-slate-400 hover:text-slate-600 cursor-pointer"
-                title="মুছুন"
+                title={tr('মুছুন', 'Clear')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -280,7 +288,7 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
             }}
             onFocus={() => setIsOpen(true)}
             onKeyDown={handleKeyDown}
-            placeholder={selectedProd ? `${selectedProd.code} - ${selectedProd.name}` : placeholder}
+            placeholder={selectedProd ? `${selectedProd.code} - ${selectedProd.name}` : resolvedPlaceholder}
             className="w-full bg-transparent border-none outline-none font-medium text-slate-900 placeholder:text-slate-400 text-xs"
           />
         )}
@@ -311,18 +319,20 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                 onClick={(e) => e.stopPropagation()}
                 className="bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] text-slate-800 font-semibold max-w-[170px]"
               >
-                <option value="all">সব ক্যাটাগরি ({products.length})</option>
+                <option value="all">{tr(`সব ক্যাটাগরি (${products.length})`, `All Categories (${products.length})`)}</option>
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
                 ))}
               </select>
-              <span className="hidden sm:inline text-[10px] text-slate-500">↑ ↓ ও Enter দিয়ে বাছুন</span>
+              <span className="hidden sm:inline text-[10px] text-slate-500">
+                {tr('↑ ↓ ও Enter দিয়ে বাছুন', 'Use ↑ ↓ & Enter to select')}
+              </span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="font-mono text-emerald-800 font-bold">
-                {visibleProducts.length}/{filteredProducts.length} টি পণ্য
+                {visibleProducts.length}/{filteredProducts.length} {tr('টি পণ্য', 'Items')}
               </span>
               {visibleLimit < filteredProducts.length && (
                 <button
@@ -333,7 +343,7 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                   }}
                   className="px-1.5 py-0.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded text-[10px] font-bold cursor-pointer"
                 >
-                  সব দেখুন
+                  {tr('সব দেখুন', 'Show All')}
                 </button>
               )}
             </div>
@@ -375,7 +385,7 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                         <span className="font-bold text-slate-900 text-xs truncate">{p.name}</span>
                         {isAlreadyAdded && (
                           <span className="text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-200 px-1.5 rounded">
-                            ইতিমধ্যে যোগ করা
+                            {tr('ইতিমধ্যে যোগ করা', 'Already Added')}
                           </span>
                         )}
                         {p.vendor && (
@@ -393,7 +403,7 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                                 : 'bg-rose-100 text-rose-800'
                             }`}
                           >
-                            Grade {p.grade}
+                            {tr(`গ্রেড ${p.grade}`, `Grade ${p.grade}`)}
                           </span>
                         )}
                         {p.isTile && p.w && p.h && (
@@ -403,9 +413,9 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                         )}
                       </div>
                       <div className="text-[10px] text-slate-500 flex items-center gap-3 mt-0.5">
-                        <span>ক্যাটাগরি: {p.category || 'Tiles'}</span>
+                        <span>{tr('ক্যাটাগরি:', 'Category:')} {p.category || 'Tiles'}</span>
                         <span className="text-emerald-700 font-semibold font-mono">
-                          দর: ৳{formatMoney(p.price || 0)}
+                          {tr('দর:', 'Rate:')} ৳{formatMoney(p.price || 0)}
                         </span>
                       </div>
                     </div>
@@ -414,7 +424,7 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                   {/* Stock Information Pills */}
                   <div className="text-right shrink-0">
                     <div className="font-mono text-[11px] font-bold text-cyan-900 bg-cyan-50 border border-cyan-200 px-2 py-0.5 rounded">
-                      {p.stockBox || 0} Box | {p.stockPiece || 0} Pcs
+                      {p.stockBox || 0} {tr('বক্স', 'Box')} | {p.stockPiece || 0} {tr('পিস', 'Pcs')}
                     </div>
                     {p.isTile && (
                       <div className="text-[10px] font-mono text-slate-500 mt-0.5">
@@ -436,14 +446,20 @@ export const ProductSearchSelect: React.FC<ProductSearchSelectProps> = ({
                   }}
                   className="px-3 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold rounded text-[11px] cursor-pointer"
                 >
-                  আরও {filteredProducts.length - visibleLimit} টি পণ্য দেখুন...
+                  {tr(
+                    `আরও ${filteredProducts.length - visibleLimit} টি পণ্য দেখুন...`,
+                    `Load ${filteredProducts.length - visibleLimit} more items...`
+                  )}
                 </button>
               </li>
             )}
 
             {filteredProducts.length === 0 && (
               <li className="p-4 text-center text-slate-400">
-                "{query}" নামে কোনো পণ্য পাওয়া যায়নি।
+                {tr(
+                  `"${query}" নামে কোনো পণ্য পাওয়া যায়নি।`,
+                  `No product found matching "${query}".`
+                )}
               </li>
             )}
           </ul>
